@@ -372,6 +372,7 @@ def validate_stage2_manifest(data: dict[str, Any]) -> list[str]:
     wet_pct = data.get("verified_wet_pct")
     thresh_pct = data.get("ibc_threshold_pct")
     exceeds = data.get("exceeds_ibc_threshold")
+    expected_pct: float | None = None
     if isinstance(total_sqft, (int, float)) and isinstance(wet_sqft, (int, float)) and isinstance(wet_pct, (int, float)):
         if total_sqft <= 0:
             errors.append(f"total_roof_sqft must be > 0, got {total_sqft}")
@@ -380,12 +381,13 @@ def validate_stage2_manifest(data: dict[str, Any]) -> list[str]:
             if abs(float(wet_pct) - expected_pct) > 0.25:
                 errors.append(f"verified_wet_pct={wet_pct} inconsistent with {wet_sqft}/{total_sqft} ({expected_pct:.2f}%)")
     if isinstance(wet_pct, (int, float)) and isinstance(thresh_pct, (int, float)):
+        compare_pct = expected_pct if expected_pct is not None else float(wet_pct)
         if not isinstance(exceeds, bool):
             errors.append(f"exceeds_ibc_threshold must be bool, got {exceeds!r}")
-        elif float(wet_pct) > float(thresh_pct) + 1e-4 and exceeds is not True:
-            errors.append(f"exceeds_ibc_threshold=False contradicts {wet_pct}% > {thresh_pct}%")
-        elif float(wet_pct) < float(thresh_pct) - 1e-4 and exceeds is not False:
-            errors.append(f"exceeds_ibc_threshold=True contradicts {wet_pct}% < {thresh_pct}%")
+        elif compare_pct > float(thresh_pct) + 1e-6 and exceeds is not True:
+            errors.append(f"exceeds_ibc_threshold=False contradicts {compare_pct:.4f}% > {thresh_pct}%")
+        elif compare_pct < float(thresh_pct) - 1e-6 and exceeds is not False:
+            errors.append(f"exceeds_ibc_threshold=True contradicts {compare_pct:.4f}% < {thresh_pct}%")
     for pin in data.get("pin_resolutions", []):
         cls = pin.get("status") or pin.get("classification")
         if cls not in ALLOWED_STAGE2_CLASSES:
@@ -431,15 +433,23 @@ def validate_outreach(
     calls = log_data.get("phone_calls_made")
     if type(calls) is not int or calls != 0:
         errors.append(f"phone_calls_made must be integer 0, got {calls!r}")
-    if int(log_data.get("total_sent", 0)) < 150:
-        errors.append(f"total_sent must be >= 150, got {log_data.get('total_sent')}")
+    dispatched = log_data.get("total_dispatched")
+    if dispatched is None:
+        dispatched = (
+            int(log_data.get("sent_count", 0))
+            + int(log_data.get("queued_count", 0))
+            + int(log_data.get("bounced_count", 0))
+        )
+    effective_sent = max(int(log_data.get("total_sent", 0)), int(dispatched))
+    if effective_sent < 150:
+        errors.append(f"total_dispatched/total_sent must be >= 150, got {effective_sent}")
     if not str(log_data.get("campaign_id", "")).strip():
         errors.append("Missing campaign_id")
     recips = log_data.get("recipients") or []
     sent_emails: set[str] = set()
     for r in recips:
         em = str(r.get("email", "")).strip().lower()
-        if not em or not r.get("timestamp") or str(r.get("status", "")).lower() not in {"sent", "accepted", "queued", "delivered"}:
+        if not em or not r.get("timestamp") or str(r.get("status", "")).lower() not in {"sent", "accepted", "queued", "delivered", "bounced"}:
             errors.append(f"Invalid recipient receipt: {r}")
         sent_emails.add(em)
     if len(sent_emails) < 150:

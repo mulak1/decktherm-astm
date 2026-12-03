@@ -142,16 +142,25 @@ def export_stage2_dxf(
     for z in stage1_manifest.suspect_zones:
         _add_closed_poly(msp, z.polygon_cad, "IR_SUSPECT")
 
-    # Emit verified wet polygons onto IR_VERIFIED_WET
+    # Emit verified wet polygons onto IR_VERIFIED_WET; route mixed-pin zones to IR_PARTIAL_MIXED_REVIEW
+    has_mixed = any(wz.mixed_pins for wz in stage2_manifest.verified_wet_zones)
+    if has_mixed:
+        _ensure_layer(doc, "IR_PARTIAL_MIXED_REVIEW", color=6, linetype="DASHED")
     for wz in stage2_manifest.verified_wet_zones:
-        _add_closed_poly(msp, wz.polygon_cad, "IR_VERIFIED_WET")
+        layer_name = "IR_PARTIAL_MIXED_REVIEW" if wz.mixed_pins else "IR_VERIFIED_WET"
+        _add_closed_poly(msp, wz.polygon_cad, layer_name)
         if wz.polygon_cad:
             cx = sum(p.x for p in wz.polygon_cad) / len(wz.polygon_cad)
             cy = sum(p.y for p in wz.polygon_cad) / len(wz.polygon_cad)
+            label = (
+                f"{wz.zone_id} [PARTIAL WET {wz.verified_wet_sqft:.0f}/{wz.area_sqft:.0f} SF - SUBDIVIDE BEFORE BID]"
+                if wz.mixed_pins
+                else f"{wz.zone_id} [VERIFIED WET {wz.verified_wet_sqft:.0f} SF]"
+            )
             msp.add_text(
-                f"{wz.zone_id} [VERIFIED WET {wz.verified_wet_sqft:.0f} SF]",
+                label,
                 height=text_h,
-                dxfattribs={"layer": "IR_VERIFIED_WET", "insert": (cx, cy)},
+                dxfattribs={"layer": layer_name, "insert": (cx, cy)},
             )
 
     for dc in stage2_manifest.dry_control_zones:

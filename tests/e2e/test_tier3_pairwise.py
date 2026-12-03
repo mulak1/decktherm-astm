@@ -56,7 +56,7 @@ def test_T3_01_geotiff_to_stage1_to_tramex_stage2_all_deliverables(tmp_path: Pat
     assert validate_stage2_manifest(m2) == []
     assert CANONICAL_STAGE2_LAYERS.issubset(parse_dxf_layers_and_entities(s2_dir / "deliverable_aligned.dxf")["layers"])
     _, _, s2_docx = read_docx_text_and_tables(s2_dir / "deliverable_appendix_b.docx")
-    assert str(round(m2["verified_wet_pct"], 1)) in s2_docx or str(int(m2["verified_wet_sqft"])) in s2_docx
+    assert f"{m2['verified_wet_pct']:.2f}%" in s2_docx and "ASTM C1153" in s2_docx and "Nearest Station Reference" in s2_docx
     assert inspect_pdf(s2_dir / "deliverable_client_report.pdf")["size_bytes"] > 5000
 
 

@@ -1,21 +1,38 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import os from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer } from './server.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const APP_ROOT = resolve(__dirname, '../..');
 const WEB_DIR = resolve(__dirname, '../../web');
 const SCREENSHOT_DIR =
   process.env.DECKTHERM_SCREENSHOT_DIR ||
-  '/Users/kadermula/.gemini/antigravity/brain/715ea1b9-98bd-4450-8a56-debd5849151d/scratch/screenshots';
+  join(os.tmpdir(), 'decktherm-screenshots');
+const require = createRequire(import.meta.url);
 
 async function loadPlaywright() {
-  try {
-    return await import('playwright');
-  } catch {
-    return await import('/Users/kadermula/Downloads/Ideas/studio/abandon-alpha/node_modules/playwright/index.mjs');
+  const candidates = [
+    ...(process.env.PLAYWRIGHT_MODULE_PATH ? [process.env.PLAYWRIGHT_MODULE_PATH] : []),
+    join(APP_ROOT, 'node_modules/playwright/index.js'),
+    resolve(APP_ROOT, '../node_modules/playwright/index.js'),
+    resolve(APP_ROOT, '../studio/abandon-alpha/node_modules/playwright/index.js'),
+    resolve(APP_ROOT, '../studio/sponsor-radar/node_modules/playwright/index.js'),
+  ];
+  const npxDir = join(os.homedir(), '.npm/_npx');
+  if (fs.existsSync(npxDir)) {
+    for (const sub of fs.readdirSync(npxDir)) {
+      candidates.push(join(npxDir, sub, 'node_modules/playwright/index.js'));
+    }
   }
+  for (const cand of candidates) {
+    if (fs.existsSync(cand)) return require(cand);
+  }
+  return await import('playwright');
 }
 
 const FORBIDDEN_LEAK_RE =
@@ -187,27 +204,46 @@ async function run() {
     assert.equal(await page.locator('#layer-wet').isDisabled(), false, 'IR_VERIFIED_WET must enable in Stage 2');
     await checkSvgLabelCollisions(page, 'stage2-desktop');
 
-    // Regression: direct SVG pin click on C-07 (not intercepted by IR_SUSPECT) + keyboard Enter focus retention on C-02
-    await page.click('#roof-floorplan-svg [data-pin-id="C-07"]');
-    assert.ok((await page.locator('#pin-detail-title').innerText()).includes('C-07'), 'Direct click on C-07 <g> failed');
+    // Regression: zero SVG pin hit-box overlap + direct clicks on adjacent C-05/C-09/C-07 + keyboard Enter focus retention on C-02
+    const pinOverlaps = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('#roof-floorplan-svg [data-pin-id]')].map((n) => ({ id: n.getAttribute('data-pin-id'), r: n.getBoundingClientRect() }));
+      const hits = [];
+      for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i].r, b = boxes[j].r;
+        if (a.left + 1 < b.right && b.left + 1 < a.right && a.top + 1 < b.bottom && b.top + 1 < a.bottom) hits.push(`${boxes[i].id}<->${boxes[j].id}`);
+      }
+      return hits;
+    });
+    assert.deepEqual(pinOverlaps, [], `Overlapping SVG pin hit targets: ${pinOverlaps.join(', ')}`);
+    for (const pid of ['C-05', 'C-09', 'C-07']) {
+      await page.click(`#roof-floorplan-svg [data-pin-id="${pid}"]`);
+      assert.ok((await page.locator('#pin-detail-title').innerText()).includes(pid), `Direct click on ${pid} <g> failed`);
+    }
     await page.focus('#roof-floorplan-svg [data-pin-id="C-02"]');
     await page.keyboard.press('Enter');
     assert.ok((await page.locator('#pin-detail-title').innerText()).includes('C-02'), 'Keyboard Enter on C-02 failed');
-    const focusedPinAfterEnter = await page.evaluate(() => document.activeElement?.getAttribute('data-pin-id'));
-    assert.equal(focusedPinAfterEnter, 'C-02', `Expected focus retained on C-02, got ${focusedPinAfterEnter}`);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-pin-id')), 'C-02', 'SVG pin focus lost');
+    await page.focus('.pin-chip:has-text("C-04")');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'C-04', '.pin-chip keyboard focus lost');
 
-    // Regression: IBC threshold rounding parity (14.26 vs 14.27%) & invalid input state/UI sync (0, -5, "")
+    // Regression: IBC threshold rounding parity, precision expansion, aria-invalid & invalid input sync
     await page.fill('#ibc-threshold-input', '14.26');
     const roundedBadge = await page.locator('#ibc-verdict-badge').innerText();
     assert.ok(roundedBadge.includes('14.27% > 14.26%'), `Expected 2-decimal parity, got: ${roundedBadge}`);
     assert.equal(roundedBadge.includes('14.3%'), false, `Contradictory 1-decimal rounding in badge: ${roundedBadge}`);
+    await page.fill('#ibc-threshold-input', '14.269');
+    const precBadge = await page.locator('#ibc-verdict-badge').innerText();
+    assert.ok(precBadge.includes('14.268% <= 14.269%'), `Contradictory rounded inequality: ${precBadge}`);
     for (const badThreshold of ['0', '-5', '']) {
       await page.fill('#ibc-threshold-input', badThreshold);
+      assert.equal(await page.locator('#ibc-threshold-input').getAttribute('aria-invalid'), 'true');
       const badBadge = await page.locator('#ibc-verdict-badge').innerText();
       assert.ok(badBadge.includes('Enter IBC threshold'), `Threshold "${badThreshold}" desynced badge: ${badBadge}`);
       assert.equal(badBadge.includes('100.0%'), false, `Stale 100.0% badge shown for "${badThreshold}"`);
     }
     await page.fill('#ibc-threshold-input', '25.0');
+    assert.equal(await page.locator('#ibc-threshold-input').getAttribute('aria-invalid'), 'false');
     assert.ok((await page.locator('#ibc-verdict-badge').innerText()).includes('14.27% <= 25.00%'));
 
     const optionsText = await page.locator('#pin-class-select').innerText();
@@ -242,10 +278,12 @@ async function run() {
     await page.fill('#onroof-wind', '17.0');
     assert.ok((await page.locator('#check-wind').innerText()).includes('CAUTION'));
     await page.fill('#onroof-wind', '-5');
+    assert.equal(await page.locator('#onroof-wind').getAttribute('aria-invalid'), 'true');
     const negWindText = await page.locator('#check-wind').innerText();
     assert.equal(negWindText.includes('PASS'), false, `Negative wind speed must not pass: ${negWindText}`);
     assert.ok(negWindText.includes('INVALID'), `Expected INVALID for negative wind speed, got: ${negWindText}`);
     await page.fill('#onroof-wind', '7.5');
+    assert.equal(await page.locator('#onroof-wind').getAttribute('aria-invalid'), 'false');
 
     await page.click('#tab-dxf');
     assert.ok((await page.locator('#panel-dxf').innerText()).includes('IR_VERIFIED_WET'));
@@ -321,7 +359,7 @@ async function run() {
     await page.click('#intake-submit-btn');
     await page.waitForSelector('#intake-success:not(.is-hidden)');
     const mailHref = await page.locator('#intake-mailto-link').getAttribute('href');
-    assert.ok(mailHref.startsWith('mailto:reports@decktherm.io'));
+    assert.ok(mailHref.startsWith('mailto:mulak1@gmail.com'));
 
     // Verify 1-click NDA reset
     await page.goto(`${srv.baseUrl}/nda`, { waitUntil: 'networkidle' });

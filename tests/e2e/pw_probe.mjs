@@ -111,7 +111,10 @@ async function visitAndAuditRoute(browser, baseUrl, routePath, viewport) {
     }
   });
   const url = `${baseUrl.replace(/\/$/, '')}${routePath}`;
-  const resp = await page.goto(url, { waitUntil: 'networkidle', timeout: 20000 });
+  const resp = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+  if (routePath === '/') {
+    await page.waitForSelector('#roof-floorplan-svg [data-pin-id], #preview-stage', { timeout: 15000 });
+  }
   const status = resp ? resp.status() : 0;
   const bodyText = await page.evaluate(() => (document.body ? document.body.innerText : ''));
   const html = await page.content();
@@ -134,7 +137,8 @@ async function testLandingPreview(browser, baseUrl) {
   const page = await ctx.newPage();
   const consoleErrors = [];
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-  await page.goto(`${baseUrl.replace(/\/$/, '')}/`, { waitUntil: 'networkidle', timeout: 20000 });
+  await page.goto(`${baseUrl.replace(/\/$/, '')}/`, { waitUntil: 'load', timeout: 30000 });
+  await page.waitForSelector('#roof-floorplan-svg [data-pin-id], #preview-stage', { timeout: 15000 });
 
   const s1Btn = page.locator('#btn-stage1, button:has-text("Stage 1"), [role="tab"]:has-text("Stage 1")').first();
   const s2Btn = page.locator('#btn-stage2, button:has-text("Stage 2"), [role="tab"]:has-text("Stage 2")').first();
@@ -206,6 +210,8 @@ async function testLandingPreview(browser, baseUrl) {
   let ibcHighText = '';
   let ibcZeroText = '';
   let ibcFullText = '';
+  let ibcUnroundedText = '';
+  let multiPinWetText = '';
 
   const setIbcVal = async (loc, val) => {
     await loc.evaluate((el, v) => {
@@ -224,12 +230,19 @@ async function testLandingPreview(browser, baseUrl) {
   };
 
   if (await threshInput.count()) {
-    // M2 sample_roof.json has verified_wet_pct = 14.27%: threshold 25 => localized; threshold 10 => full replacement
+    // M2 sample_roof.json has verified_wet_pct = 14.2679%: threshold 25 => localized; threshold 10 => full replacement
     ibcLowText = await setIbcVal(threshInput, 25);
     ibcHighText = await setIbcVal(threshInput, 10);
     ibcZeroText = await setIbcVal(threshInput, 1);
     ibcFullText = await setIbcVal(threshInput, 100);
+    ibcUnroundedText = await setIbcVal(threshInput, 14.265);
     await setIbcVal(threshInput, 25.0);
+    if (await page.locator('#pin-class-select').count()) {
+      await page.click('.pin-chip:has-text("C-01")');
+      await page.selectOption('#pin-class-select', 'Dry');
+      multiPinWetText = (await page.locator('#metric-second-value').innerText()).trim();
+      await page.selectOption('#pin-class-select', 'Wet');
+    }
   } else if (await wetInput.count()) {
     ibcLowText = await setIbcVal(wetInput, 24.99);
     ibcHighText = await setIbcVal(wetInput, 25.01);
@@ -257,6 +270,8 @@ async function testLandingPreview(browser, baseUrl) {
     ibcHighText,
     ibcZeroText,
     ibcFullText,
+    ibcUnroundedText,
+    multiPinWetText,
   };
 }
 
@@ -267,9 +282,10 @@ async function testNdaFlows(browser, baseUrl) {
   page.on('dialog', async (d) => { dialogsTriggered += 1; await d.dismiss(); });
 
   const ndaUrl = `${baseUrl.replace(/\/$/, '')}/nda`;
-  await page.goto(ndaUrl, { waitUntil: 'networkidle', timeout: 20000 });
+  await page.goto(ndaUrl, { waitUntil: 'load', timeout: 30000 });
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
-  await page.reload({ waitUntil: 'networkidle', timeout: 20000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
+  await page.waitForSelector('#nda-form', { timeout: 15000 });
 
   const firmInput = page.locator('#nda-firm, input[name*="firm" i], input[name*="company" i]').first();
   const signerInput = page.locator('#nda-signer, #nda-name, input[name*="signer" i], input[name*="name" i]').first();
@@ -329,9 +345,10 @@ async function testNdaFlows(browser, baseUrl) {
   }
 
   // 4. XSS payload + rapid double-click (T2-F1-03, T2-F1-04)
-  await page.goto(ndaUrl, { waitUntil: 'networkidle', timeout: 20000 });
+  await page.goto(ndaUrl, { waitUntil: 'load', timeout: 30000 });
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
-  await page.reload({ waitUntil: 'networkidle', timeout: 20000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
+  await page.waitForSelector('#nda-form', { timeout: 15000 });
   const xssFirm = "O'Connor <img src=x onerror=alert(1)> & Co.";
   await firmInput.fill(xssFirm);
   await signerInput.fill('José Müller, RRO');
@@ -364,7 +381,7 @@ async function testNdaFlows(browser, baseUrl) {
   };
 }
 
-function collectStrictViolations(matrix, preview, nda) {
+function collectStrictViolations(matrix, preview, nda, mobile390) {
   const v = [];
   for (const r of matrix) {
     const tag = `${r.routePath}@${r.viewport.width}`;
@@ -376,7 +393,14 @@ function collectStrictViolations(matrix, preview, nda) {
     if (r.layout.docOverflow) v.push(`${tag}: horizontal overflow`);
     if (r.layout.clippedBadges.length) v.push(`${tag}: clippedBadges (${r.layout.clippedBadges.length})`);
     if (r.layout.smallTargets.length) v.push(`${tag}: smallTargets (${r.layout.smallTargets.length})`);
+    if (r.layout.svgSmallTargets.length) v.push(`${tag}: svgSmallTargets (${r.layout.svgSmallTargets.length})`);
     if (r.layout.brokenImages.length) v.push(`${tag}: brokenImages (${r.layout.brokenImages.length})`);
+  }
+  if (mobile390) {
+    if (mobile390.status !== 200) v.push(`/@390: status ${mobile390.status}`);
+    if (mobile390.layout.docOverflow) v.push('/@390: horizontal overflow');
+    if (mobile390.layout.smallTargets.length) v.push(`/@390: smallTargets (${mobile390.layout.smallTargets.length})`);
+    if (mobile390.layout.svgSmallTargets.length) v.push(`/@390: svgSmallTargets (${mobile390.layout.svgSmallTargets.length})`);
   }
   if (preview.consoleErrors.length) v.push(`preview: consoleErrors (${preview.consoleErrors.length})`);
   if (!preview.stage1Text.includes('Unverified Suspect Thermal Anomalies')) v.push('preview: missing Stage-1 label');
@@ -387,6 +411,12 @@ function collectStrictViolations(matrix, preview, nda) {
     if (!val) v.push(`preview: DXF layer ${k} not toggleable in Stage 2`);
   }
   if (!preview.ibcLowText || preview.ibcLowText === preview.ibcHighText) v.push('preview: IBC simulator did not flip');
+  if (preview.ibcUnroundedText && (!preview.ibcUnroundedText.includes('>') || preview.ibcUnroundedText.includes('Recover Eligible'))) {
+    v.push(`preview: unrounded IBC check failed (${preview.ibcUnroundedText})`);
+  }
+  if (preview.multiPinWetText && preview.multiPinWetText !== '5,950 sq ft') {
+    v.push(`preview: multi-pin S-01 proportional wet mismatch (${preview.multiPinWetText})`);
+  }
   if (nda.dialogsTriggered > 0) v.push(`nda: dialogsTriggered=${nda.dialogsTriggered}`);
   if (nda.injectedImgCount > 0) v.push(`nda: injectedImgCount=${nda.injectedImgCount}`);
   if (!/^[0-9a-fA-F]{64}$/.test(nda.sha256)) v.push('nda: missing sha256 receipt');
@@ -412,11 +442,12 @@ async function main() {
         matrix.push(await visitAndAuditRoute(browser, baseUrl, r, vp));
       }
     }
+    const mobile390 = await visitAndAuditRoute(browser, baseUrl, '/', { width: 390, height: 844 });
     const preview = await testLandingPreview(browser, baseUrl);
     const nda = await testNdaFlows(browser, baseUrl);
-    const violations = collectStrictViolations(matrix, preview, nda);
+    const violations = collectStrictViolations(matrix, preview, nda, mobile390);
     const ok = strict ? violations.length === 0 : true;
-    process.stdout.write(JSON.stringify({ ok, strict, violations, baseUrl, matrix, preview, nda }));
+    process.stdout.write(JSON.stringify({ ok, strict, violations, baseUrl, matrix, mobile390, preview, nda }));
     if (strict && violations.length > 0) process.exitCode = 1;
   } finally {
     await browser.close();

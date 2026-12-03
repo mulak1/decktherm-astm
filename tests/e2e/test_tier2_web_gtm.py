@@ -169,14 +169,18 @@ def test_T2_F7_03_repo_secret_leak_audit(repo_root: Path) -> None:
     res = subprocess.run(["git", "ls-files"], cwd=str(repo_root), capture_output=True, text=True)
     tracked = res.stdout.splitlines()
     assert not any(".env" in f for f in tracked)
-    secret_tokens = ("GODADDY_API_SECRET", "INSTANTLY_API_KEY", "VERCEL_TOKEN", "STRIPE_SECRET_KEY", "RESEND_API_KEY")
+    assign_re = re.compile(
+        r"""^\s*(?:export\s+)?(GODADDY_API_SECRET|INSTANTLY_API_KEY|VERCEL_TOKEN|STRIPE_SECRET_KEY|RESEND_API_KEY)\s*=\s*["']?[A-Za-z0-9_\-]{12,}""",
+        re.MULTILINE,
+    )
+    prefix_re = re.compile(r"\b(?:sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+[A-Za-z0-9._\-]{24,})")
     for rel in tracked:
         p = repo_root / rel
         if p.is_file() and p.stat().st_size < 500_000:
             txt = p.read_text(encoding="utf-8", errors="ignore")
-            for tok in secret_tokens:
-                if f"{tok}=" in txt and "environ" not in txt:
-                    raise AssertionError(f"Potential secret assignment {tok} in tracked file {rel}")
+            m = assign_re.search(txt) or prefix_re.search(txt)
+            if m:
+                raise AssertionError(f"Potential secret leak in tracked file {rel}: {m.group(0)[:24]}...")
 
 
 def test_T2_F7_04_web_bundle_zero_internal_ids_or_localhost(pw_audit: dict[str, Any], run_live: bool, real_web_ready: bool) -> None:

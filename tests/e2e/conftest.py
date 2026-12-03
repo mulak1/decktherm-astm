@@ -219,7 +219,7 @@ def probe_url(run_live: bool, base_url: str | None, ephemeral_fixture_url: str |
 def pw_audit(probe_url: str) -> dict[str, Any]:
     """Execute Node ESM Playwright probe once per session against probe_url."""
     proc = subprocess.run(
-        ["node", str(PW_PROBE), "--base-url", probe_url, "--suite", "all"],
+        ["node", str(PW_PROBE), "--base-url", probe_url, "--suite", "all", "--strict"],
         cwd=str(E2E_DIR),
         capture_output=True,
         text=True,

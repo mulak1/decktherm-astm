@@ -271,8 +271,14 @@
     color: var(--cad-muted);
     font-size: 0.84rem;
   }
+  [data-ui] .cad-scroll {
+    inline-size: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   [data-ui] .cad-svg {
     inline-size: 100%;
+    min-inline-size: 580px;
     block-size: auto;
     aspect-ratio: 920 / 640;
     background-color: var(--cad-bg);

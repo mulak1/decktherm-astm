@@ -91,10 +91,17 @@ def export_stage2_pdf(
     project_name = manifest.project_meta.get("project_name") or "Commercial Flat-Roof Survey"
     story.append(Paragraph(f"<b>Client Deliverable Summary:</b> {escape(str(project_name))}", h2))
 
+    t_val = manifest.ibc_threshold_pct
+    if abs(t_val - round(t_val, 1)) < 1e-9:
+        thresh_label = f"{t_val:.1f}%"
+    elif abs(t_val - round(t_val, 2)) < 1e-9:
+        thresh_label = f"{t_val:.2f}%"
+    else:
+        thresh_label = f"{t_val:.4f}".rstrip("0").rstrip(".") + "%"
     status_txt = (
-        f"EXCEEDS {manifest.ibc_threshold_pct:.1f}% IBC THRESHOLD"
+        f"EXCEEDS {thresh_label} IBC THRESHOLD"
         if manifest.exceeds_ibc_threshold
-        else f"WITHIN {manifest.ibc_threshold_pct:.1f}% IBC THRESHOLD"
+        else f"WITHIN {thresh_label} IBC THRESHOLD"
     )
     kpi_rows = [
         ["Total Roof Area", "Verified Wet Area", "Verified Wet %", "IBC Recover Status"],

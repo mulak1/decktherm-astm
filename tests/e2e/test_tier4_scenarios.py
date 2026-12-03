@@ -78,12 +78,10 @@ def test_T4_02_modbit_42k_handheld_blite_lt25_false_positives(tmp_path: Path) ->
         "stage1", "--mode", "b-lite", "--base-plan", str(pdf), "--pins-json", str(pins),
         "--lat", "32.7767", "--lon", "-96.7970", "--survey-date", "2025-10-15",
         "--cad-p1", "0,0", "--cad-p2", "240,0", "--img-p1", "0,0", "--img-p2", "612,0",
-        "--out-dir", str(s1),
+        "--roof-sqft", "42000", "--out-dir", str(s1),
     ]).returncode == 0
     s1_p = s1 / "stage1_manifest.json"
-    s1_d = json.loads(s1_p.read_text())
-    s1_d["total_roof_sqft"] = 42000.0
-    s1_p.write_text(json.dumps(s1_d))
+    assert json.loads(s1_p.read_text())["total_roof_sqft"] == 42000.0
     assert run_cli(["stage2", "--stage1-manifest", str(s1_p), "--ground-truth", str(batch), "--out-dir", str(s2)]).returncode == 0
     m2 = json.loads((s2 / "stage2_manifest.json").read_text())
     assert validate_stage2_manifest(m2) == []
@@ -112,7 +110,7 @@ def test_T4_03_split_actor_thermographer_to_pwa_to_iibec_principal(tmp_path: Pat
     ]).returncode == 0
     _, _, s2_docx = read_docx_text_and_tables(s2 / "deliverable_appendix_b.docx")
     assert "Nearest Station Reference" in s2_docx
-    assert "astm c1153" in s2_docx.lower() or "leak" in s2_docx.lower()
+    assert "astm c1153" in s2_docx.lower() and "leak" in s2_docx.lower()
 
 
 def test_T4_04_firm_privacy_nda_onboarding_desktop_and_mobile(pw_audit: dict[str, Any], real_web_ready: bool) -> None:

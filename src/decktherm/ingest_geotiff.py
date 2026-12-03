@@ -16,6 +16,7 @@ from skimage.filters import threshold_otsu
 from skimage.measure import approximate_polygon, find_contours, label
 from skimage.morphology import remove_small_holes, remove_small_objects
 
+from decktherm.cli_validation import validate_finite_positive
 from decktherm.models import (
     STAGE1_ANOMALY_LABEL,
     DryControlZone,
@@ -34,6 +35,7 @@ from decktherm.rubber_sheet import (
 )
 
 SQFT_PER_SQM = 10.763910416709722
+MAX_GEOTIFF_PIXELS = 50_000_000
 
 
 @dataclass
@@ -143,7 +145,10 @@ def pixel_to_wgs84(
     try:
         xs, ys = rasterio.transform.xy(affine_tf, row, col)
         lon_list, lat_list = rio_transform(src_crs, "EPSG:4326", [xs], [ys])
-        return GeoPoint(lat=round(float(lat_list[0]), 7), lon=round(float(lon_list[0]), 7))
+        lat_v, lon_v = float(lat_list[0]), float(lon_list[0])
+        if not (math.isfinite(lat_v) and math.isfinite(lon_v)):
+            return None
+        return GeoPoint(lat=round(lat_v, 7), lon=round(lon_v, 7))
     except Exception:
         return None
 
@@ -266,7 +271,18 @@ def ingest_geotiff(
     roof_sqft_override: float | None = None,
 ) -> GeoTiffIngestionResult:
     """Ingest a radiometric GeoTIFF and extract Stage-1 suspect and dry control zones."""
+    if not tif_path.is_file():
+        raise FileNotFoundError(f"GeoTIFF file not found: {tif_path}")
+    if roof_sqft_override is not None:
+        roof_sqft_override = validate_finite_positive(roof_sqft_override, "roof_sqft")
     with rasterio.open(tif_path) as src:
+        if src.count < 1:
+            raise ValueError(f"GeoTIFF has zero raster bands: {tif_path}")
+        total_px = src.width * src.height
+        if src.width <= 0 or src.height <= 0 or total_px > MAX_GEOTIFF_PIXELS:
+            raise ValueError(
+                f"GeoTIFF dimensions {src.width}x{src.height} ({total_px} px) exceed safety limit ({MAX_GEOTIFF_PIXELS} px)."
+            )
         arr = src.read(1)
         dtype_str = src.dtypes[0]
         nodata = src.nodata
@@ -315,6 +331,8 @@ def ingest_geotiff(
     cleaned = binary_closing(cleaned, structure=np.ones((3, 3), dtype=bool))
     cleaned = remove_small_objects(cleaned, max_size=max(3, min_px - 1))
     cleaned = remove_small_holes(cleaned, max_size=max(3, min_px - 1))
+    cleaned &= valid_mask
+    cleaned = remove_small_objects(cleaned, max_size=max(3, min_px - 1))
 
     # Extract roof outline from valid_mask
     roof_outline_img = _extract_primary_polygon(valid_mask, tolerance=2.0)

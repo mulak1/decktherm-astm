@@ -2,21 +2,17 @@
 
 from __future__ import annotations
 
-import csv
-import json
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
+from decktherm.cli_validation import load_on_roof_json, validate_out_dir, validate_range
 from decktherm.diagram_render import render_stage2_diagram
 from decktherm.docx_export import export_stage2_docx
 from decktherm.dxf_export import export_stage2_dxf
+from decktherm.ground_truth_parser import normalize_classification, parse_ground_truth
 from decktherm.models import (
-    CANONICAL_CLASSIFICATIONS,
     PinResolution,
-    Point2D,
     Stage1Manifest,
-    Stage2Classification,
     Stage2Manifest,
     ZoneResolution,
 )
@@ -30,204 +26,38 @@ FALSE_POSITIVE_CATEGORIES = (
     "False Positive (HVAC)",
 )
 
-
-def normalize_classification(raw: str) -> Stage2Classification:
-    """Normalize user/field labels onto the 6 canonical ASTM C1153 Stage-2 classes."""
-    val = " ".join(raw.strip().lower().replace("_", " ").replace("-", " ").split())
-    if val in ("wet", "verified wet", "confirmed wet", "moisture", "wet insulation"):
-        return "Wet"
-    if val in ("dry", "confirmed dry", "baseline dry", "dry control"):
-        return "Dry"
-    if "ponding" in val or val in ("fp ponding", "standing water"):
-        return "False Positive (Ponding)"
-    if "thermal bridge" in val or "bridging" in val or val == "fp thermal bridge":
-        return "False Positive (Thermal Bridge)"
-    if "ballast" in val or val == "fp ballast":
-        return "False Positive (Ballast)"
-    if "hvac" in val or "exhaust" in val or val == "fp hvac":
-        return "False Positive (HVAC)"
-    raise ValueError(
-        f"Unrecognized ground-truth classification {raw!r}. "
-        f"Allowed: {', '.join(CANONICAL_CLASSIFICATIONS)}"
-    )
+__all__ = ["FALSE_POSITIVE_CATEGORIES", "normalize_classification", "parse_ground_truth", "run_stage2"]
 
 
-def _lookup_alias(row: dict[str, str], aliases: tuple[str, ...]) -> str | None:
-    lowered = {k.strip().lower(): v for k, v in row.items() if k is not None}
-    for alias in aliases:
-        if alias in lowered and lowered[alias] is not None and str(lowered[alias]).strip() != "":
-            return str(lowered[alias]).strip()
-    return None
+def _apportion_non_wet_area(
+    non_wet_pins: list[PinResolution],
+    total_pins: int,
+    zone_sqft: float,
+    target_non_wet_sqft: float,
+    fp_breakdown: dict[str, float],
+) -> tuple[float, list[tuple[str, int]]]:
+    """Proportionally allocate non-wet area across Dry and False Positive categories."""
+    non_wet_counts = Counter(p.status for p in non_wet_pins).most_common()
+    cat_allocs = [
+        (cat, round(zone_sqft * cnt / total_pins, 2))
+        for cat, cnt in non_wet_counts
+    ]
+    residual = round(target_non_wet_sqft - sum(a for _, a in cat_allocs), 2)
+    if cat_allocs and abs(residual) > 0:
+        cat0, alloc0 = cat_allocs[0]
+        cat_allocs[0] = (cat0, round(alloc0 + residual, 2))
+    dry_added = 0.0
+    for cat, alloc in cat_allocs:
+        if cat == "Dry":
+            dry_added += alloc
+        elif cat in fp_breakdown:
+            fp_breakdown[cat] += alloc
+    return dry_added, non_wet_counts
 
 
-def _parse_optional_float(val: str | None) -> float | None:
-    if val is None:
-        return None
-    try:
-        return float(val.strip().rstrip("%"))
-    except ValueError:
-        return None
-
-
-def parse_ground_truth(
-    path: Path,
-    fmt: str = "auto",
-    tramex_wet_pct: float = 70.0,
-) -> list[PinResolution]:
-    """Auto-detect and parse PWA JSON taps, Tramex Meters CSV, or 2-min batch-close JSON/CSV."""
-    if not path.exists():
-        raise FileNotFoundError(f"Ground-truth file not found: {path}")
-
-    suffix = path.suffix.lower()
-    if suffix == ".csv" or fmt == "tramex":
-        text = path.read_text(encoding="utf-8")
-        reader = csv.DictReader(text.splitlines())
-        resolutions: list[PinResolution] = []
-        headers_low = {h.strip().lower() for h in (reader.fieldnames or [])}
-        is_tramex = bool(
-            headers_low & {"reading_pct", "moisture_pct", "tramex_pct", "impedance", "reading", "value"}
-        ) or fmt == "tramex"
-        src_name: Any = "tramex_csv" if is_tramex else "batch_close_json"
-
-        for row in reader:
-            pin_id = _lookup_alias(row, ("pin_id", "point_id", "id", "tag", "point"))
-            if not pin_id:
-                raise ValueError(f"CSV ground-truth row missing pin_id/point_id: {row}")
-            zone_id = _lookup_alias(row, ("zone_id", "zone"))
-            reading = _parse_optional_float(
-                _lookup_alias(row, ("reading_pct", "moisture_pct", "tramex_pct", "impedance", "reading", "value"))
-            )
-            raw_cls = _lookup_alias(row, ("classification", "status", "result", "verdict"))
-            notes = _lookup_alias(row, ("notes", "comment")) or ""
-            cx = _parse_optional_float(_lookup_alias(row, ("cad_x",)))
-            cy = _parse_optional_float(_lookup_alias(row, ("cad_y",)))
-            cad_xy = Point2D(x=cx, y=cy) if (cx is not None and cy is not None) else None
-
-            if raw_cls:
-                status = normalize_classification(raw_cls)
-            elif reading is not None:
-                status = "Wet" if reading >= tramex_wet_pct else "Dry"
-            else:
-                raise ValueError(f"Row for {pin_id} has neither classification nor numeric reading.")
-
-            resolutions.append(
-                PinResolution(
-                    pin_id=pin_id,
-                    zone_id=zone_id,
-                    status=status,
-                    source=src_name,
-                    moisture_reading=reading,
-                    cad_xy=cad_xy,
-                    notes=notes,
-                )
-            )
-        return resolutions
-
-    if suffix == ".json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        # Case A: batch-close mapping {"resolutions": {"CC-01": "Wet", ...}}
-        if isinstance(data, dict) and isinstance(data.get("resolutions"), dict):
-            out: list[PinResolution] = []
-            for pid, val in data["resolutions"].items():
-                if isinstance(val, str):
-                    out.append(
-                        PinResolution(
-                            pin_id=str(pid),
-                            status=normalize_classification(val),
-                            source="batch_close_json",
-                        )
-                    )
-                elif isinstance(val, dict):
-                    raw_status = val.get("classification") or val.get("status") or val.get("verdict")
-                    reading = (
-                        val.get("tramex_pct")
-                        if val.get("tramex_pct") is not None
-                        else val.get("moisture_reading")
-                    )
-                    out.append(
-                        PinResolution(
-                            pin_id=str(pid),
-                            zone_id=val.get("zone_id"),
-                            status=normalize_classification(str(raw_status)),
-                            source="batch_close_json",
-                            moisture_reading=float(reading) if reading is not None else None,
-                            core_photo_ref=val.get("core_photo_ref"),
-                            notes=str(val.get("notes") or ""),
-                        )
-                    )
-            return out
-
-        # Case B: PWA taps or list-based batch close
-        if isinstance(data, list):
-            items = data
-            detected_source: Any = "pwa_json" if fmt in ("auto", "pwa") else "batch_close_json"
-        elif isinstance(data, dict) and ("taps" in data or "pins" in data):
-            items = data.get("taps") if "taps" in data else data.get("pins", [])
-            is_pwa = (
-                fmt == "pwa"
-                or "taps" in data
-                or str(data.get("source", "")).lower().startswith("pwa")
-                or any(isinstance(i, dict) and "timestamp" in i for i in items)
-            )
-            detected_source = "pwa_json" if is_pwa else "batch_close_json"
-        else:
-            raise ValueError(f"Unsupported JSON ground-truth structure in {path}")
-
-        res_list: list[PinResolution] = []
-        for item in items:
-            pid = str(item.get("pin_id") or item.get("point_id") or item.get("id") or "").strip()
-            if not pid:
-                raise ValueError(f"JSON ground-truth entry missing pin_id: {item}")
-            raw_cls = item.get("classification") or item.get("status") or item.get("verdict")
-            reading = item.get("tramex_pct") if item.get("tramex_pct") is not None else item.get("moisture_reading")
-            if raw_cls:
-                status = normalize_classification(str(raw_cls))
-            elif reading is not None:
-                status = "Wet" if float(reading) >= tramex_wet_pct else "Dry"
-            else:
-                raise ValueError(f"Ground-truth entry {pid} missing classification.")
-            cad_xy = None
-            if item.get("cad_x") is not None and item.get("cad_y") is not None:
-                cad_xy = Point2D(x=float(item["cad_x"]), y=float(item["cad_y"]))
-            res_list.append(
-                PinResolution(
-                    pin_id=pid,
-                    zone_id=item.get("zone_id"),
-                    status=status,
-                    source=detected_source,
-                    moisture_reading=float(reading) if reading is not None else None,
-                    core_photo_ref=item.get("core_photo_ref"),
-                    cad_xy=cad_xy,
-                    notes=str(item.get("notes") or ""),
-                )
-            )
-        return res_list
-
-    raise ValueError(f"Unsupported ground-truth file extension {suffix!r}; expected .csv or .json.")
-
-
-def run_stage2(
-    stage1_manifest_path: Path,
-    ground_truth_path: Path,
-    out_dir: Path,
-    ibc_threshold_pct: float = 25.0,
-    ground_truth_format: str = "auto",
-    on_roof_json: Path | None = None,
-    tramex_wet_pct: float = 70.0,
-) -> Stage2Manifest:
-    """Resolve Stage-1 unverified anomalies against field ground truth and export deliverables."""
-    s1 = Stage1Manifest.model_validate_json(stage1_manifest_path.read_text(encoding="utf-8"))
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    weather = s1.weather.model_copy(deep=True)
-    if on_roof_json is not None and on_roof_json.exists():
-        on_roof = json.loads(on_roof_json.read_text(encoding="utf-8"))
-        weather.on_roof_editable_fields.update(on_roof)
-
-    pin_resolutions = parse_ground_truth(
-        ground_truth_path, fmt=ground_truth_format, tramex_wet_pct=tramex_wet_pct
-    )
-
+def _bucket_pins_by_zone(
+    s1: Stage1Manifest, pin_resolutions: list[PinResolution]
+) -> tuple[dict[str, list[PinResolution]], list[PinResolution]]:
     pin_to_zone: dict[str, str] = {p.pin_id: p.zone_id for p in s1.core_cut_pins}
     for tp in s1.tramex_grid_points:
         if tp.zone_id:
@@ -235,18 +65,13 @@ def run_stage2(
     dry_pin_ids = {p.pin_id for p in s1.core_cut_pins if p.zone_type == "dry_control"}
     suspect_zone_ids = {z.zone_id for z in s1.suspect_zones}
 
-    # Resolve zone_id onto each PinResolution and bucket by suspect zone
     zone_pins: dict[str, list[PinResolution]] = {z.zone_id: [] for z in s1.suspect_zones}
-    enriched_resolutions: list[PinResolution] = []
+    enriched: list[PinResolution] = []
     for res in pin_resolutions:
         resolved_zid = (
             res.zone_id
             if res.zone_id in suspect_zone_ids
-            else (
-                res.pin_id
-                if res.pin_id in suspect_zone_ids
-                else pin_to_zone.get(res.pin_id)
-            )
+            else (res.pin_id if res.pin_id in suspect_zone_ids else pin_to_zone.get(res.pin_id))
         )
         if resolved_zid is None and res.cad_xy is not None:
             for sz in s1.suspect_zones:
@@ -254,19 +79,19 @@ def run_stage2(
                     resolved_zid = sz.zone_id
                     break
         updated = res.model_copy(update={"zone_id": resolved_zid or res.zone_id})
-        enriched_resolutions.append(updated)
-        if res.pin_id in dry_pin_ids:
-            continue
-        if resolved_zid in zone_pins:
+        enriched.append(updated)
+        if res.pin_id not in dry_pin_ids and resolved_zid in zone_pins:
             zone_pins[resolved_zid].append(updated)
+    return zone_pins, enriched
 
+
+def _resolve_suspect_zones(
+    s1: Stage1Manifest, zone_pins: dict[str, list[PinResolution]]
+) -> tuple[list[ZoneResolution], list[ZoneResolution], list[ZoneResolution], float, float, float, list[str], dict[str, float]]:
     verified_wet_zones: list[ZoneResolution] = []
     cleared_zones: list[ZoneResolution] = []
     unresolved_zones: list[ZoneResolution] = []
-
-    verified_wet_sqft = 0.0
-    dry_sqft = 0.0
-    unresolved_suspect_sqft = 0.0
+    verified_wet_sqft = dry_sqft = unresolved_suspect_sqft = 0.0
     unresolved_zone_ids: list[str] = []
     fp_breakdown: dict[str, float] = {cat: 0.0 for cat in FALSE_POSITIVE_CATEGORIES}
 
@@ -277,16 +102,9 @@ def run_stage2(
             unresolved_zone_ids.append(sz.zone_id)
             unresolved_zones.append(
                 ZoneResolution(
-                    zone_id=sz.zone_id,
-                    status="UNRESOLVED_PENDING_VERIFICATION",
-                    area_sqft=sz.area_sqft,
-                    verified_wet_sqft=0.0,
-                    resolved_pin_count=0,
-                    wet_pin_count=0,
-                    non_wet_pin_count=0,
-                    mixed_pins=False,
-                    polygon_cad=sz.polygon_cad,
-                    polygon_img=sz.polygon_img,
+                    zone_id=sz.zone_id, status="UNRESOLVED_PENDING_VERIFICATION", area_sqft=sz.area_sqft,
+                    verified_wet_sqft=0.0, resolved_pin_count=0, wet_pin_count=0, non_wet_pin_count=0,
+                    mixed_pins=False, polygon_cad=sz.polygon_cad, polygon_img=sz.polygon_img,
                     notes="No ground-truth core/Tramex pins resolved; excluded from verified wet area.",
                 )
             )
@@ -300,94 +118,110 @@ def run_stage2(
             verified_wet_sqft += sz.area_sqft
             verified_wet_zones.append(
                 ZoneResolution(
-                    zone_id=sz.zone_id,
-                    status="Wet",
-                    area_sqft=sz.area_sqft,
-                    verified_wet_sqft=sz.area_sqft,
-                    resolved_pin_count=len(pins),
-                    wet_pin_count=wet_count,
-                    non_wet_pin_count=0,
-                    mixed_pins=False,
-                    polygon_cad=sz.polygon_cad,
-                    polygon_img=sz.polygon_img,
+                    zone_id=sz.zone_id, status="Wet", area_sqft=sz.area_sqft, verified_wet_sqft=sz.area_sqft,
+                    resolved_pin_count=len(pins), wet_pin_count=wet_count, non_wet_pin_count=0,
+                    mixed_pins=False, polygon_cad=sz.polygon_cad, polygon_img=sz.polygon_img,
                     notes="Confirmed wet via ground-truth verification.",
                 )
             )
         elif wet_count == 0:
-            dom_status = Counter(p.status for p in non_wet_pins).most_common(1)[0][0]
-            if dom_status == "Dry":
-                dry_sqft += sz.area_sqft
-            elif dom_status in fp_breakdown:
-                fp_breakdown[dom_status] += sz.area_sqft
+            dry_added, non_wet_counts = _apportion_non_wet_area(non_wet_pins, len(pins), sz.area_sqft, sz.area_sqft, fp_breakdown)
+            dry_sqft += dry_added
+            dom_status = non_wet_counts[0][0]
+            mixed_pins = len(non_wet_counts) > 1
+            non_wet_desc = ", ".join(f"{cnt} {cat}" for cat, cnt in non_wet_counts)
             cleared_zones.append(
                 ZoneResolution(
                     zone_id=sz.zone_id,
-                    status=dom_status,
-                    area_sqft=sz.area_sqft,
-                    verified_wet_sqft=0.0,
-                    resolved_pin_count=len(pins),
-                    wet_pin_count=0,
-                    non_wet_pin_count=non_wet_count,
-                    mixed_pins=False,
-                    polygon_cad=sz.polygon_cad,
-                    polygon_img=sz.polygon_img,
-                    notes=f"Cleared as {dom_status}; excluded from verified wet area.",
+                    status=dom_status if not mixed_pins else f"Cleared Mixed ({dom_status} majority)",
+                    area_sqft=sz.area_sqft, verified_wet_sqft=0.0, resolved_pin_count=len(pins),
+                    wet_pin_count=0, non_wet_pin_count=non_wet_count, mixed_pins=mixed_pins,
+                    polygon_cad=sz.polygon_cad, polygon_img=sz.polygon_img,
+                    notes=(
+                        f"Cleared as {dom_status}; excluded from verified wet area."
+                        if not mixed_pins
+                        else f"Cleared mixed pins ({non_wet_desc}); proportional area applied."
+                    ),
                 )
             )
         else:
-            frac_wet = wet_count / len(pins)
-            zone_wet = round(sz.area_sqft * frac_wet, 2)
+            zone_wet = round(sz.area_sqft * (wet_count / len(pins)), 2)
             rem_non_wet = round(sz.area_sqft - zone_wet, 2)
             verified_wet_sqft += zone_wet
-            non_wet_counts = Counter(p.status for p in non_wet_pins).most_common()
-            cat_allocs = [
-                (cat, round(sz.area_sqft * cnt / len(pins), 2))
-                for cat, cnt in non_wet_counts
-            ]
-            residual = round(rem_non_wet - sum(a for _, a in cat_allocs), 2)
-            if cat_allocs and abs(residual) > 0:
-                cat0, alloc0 = cat_allocs[0]
-                cat_allocs[0] = (cat0, round(alloc0 + residual, 2))
-            for cat, alloc in cat_allocs:
-                if cat == "Dry":
-                    dry_sqft += alloc
-                elif cat in fp_breakdown:
-                    fp_breakdown[cat] += alloc
+            dry_added, non_wet_counts = _apportion_non_wet_area(non_wet_pins, len(pins), sz.area_sqft, rem_non_wet, fp_breakdown)
+            dry_sqft += dry_added
             non_wet_desc = ", ".join(f"{cnt} {cat}" for cat, cnt in non_wet_counts)
             verified_wet_zones.append(
                 ZoneResolution(
-                    zone_id=sz.zone_id,
-                    status="Partial Wet (Mixed Pins)",
-                    area_sqft=sz.area_sqft,
-                    verified_wet_sqft=zone_wet,
-                    resolved_pin_count=len(pins),
-                    wet_pin_count=wet_count,
-                    non_wet_pin_count=non_wet_count,
-                    mixed_pins=True,
-                    polygon_cad=sz.polygon_cad,
+                    zone_id=sz.zone_id, status="Partial Wet (Mixed Pins)", area_sqft=sz.area_sqft,
+                    verified_wet_sqft=zone_wet, resolved_pin_count=len(pins), wet_pin_count=wet_count,
+                    non_wet_pin_count=non_wet_count, mixed_pins=True, polygon_cad=sz.polygon_cad,
                     polygon_img=sz.polygon_img,
                     notes=f"Mixed pins ({wet_count} Wet, {non_wet_desc}); proportional area applied.",
                 )
             )
 
-    verified_wet_sqft = round(verified_wet_sqft, 2)
-    dry_sqft = round(dry_sqft, 2)
-    unresolved_suspect_sqft = round(unresolved_suspect_sqft, 2)
-    fp_breakdown = {k: round(v, 2) for k, v in fp_breakdown.items()}
+    return (
+        verified_wet_zones, cleared_zones, unresolved_zones,
+        round(verified_wet_sqft, 2), round(dry_sqft, 2), round(unresolved_suspect_sqft, 2),
+        unresolved_zone_ids, {k: round(v, 2) for k, v in fp_breakdown.items()},
+    )
+
+
+def _resolve_stage1_bg_path(s1: Stage1Manifest, stage1_manifest_path: Path) -> Path | None:
+    if not s1.rendered_base_plan_path:
+        return None
+    root = stage1_manifest_path.resolve().parent
+    raw = Path(s1.rendered_base_plan_path)
+    cand = raw.resolve() if raw.is_absolute() else (root / raw).resolve()
+    if not cand.is_relative_to(root):
+        raise ValueError(f"Stage-1 rendered_base_plan_path escapes Stage-1 directory: {s1.rendered_base_plan_path!r}")
+    return cand
+
+
+def run_stage2(
+    stage1_manifest_path: Path,
+    ground_truth_path: Path,
+    out_dir: Path,
+    ibc_threshold_pct: float = 25.0,
+    ground_truth_format: str = "auto",
+    on_roof_json: Path | None = None,
+    tramex_wet_pct: float = 70.0,
+) -> Stage2Manifest:
+    """Resolve Stage-1 unverified anomalies against field ground truth and export deliverables."""
+    ibc_threshold_pct = validate_range(ibc_threshold_pct, "ibc_threshold", 0.0, 100.0, min_inclusive=False, max_inclusive=True)
+    tramex_wet_pct = validate_range(tramex_wet_pct, "tramex_wet_pct", 0.0, 100.0, min_inclusive=True, max_inclusive=True)
+    if not stage1_manifest_path.is_file():
+        raise FileNotFoundError(f"Stage-1 manifest not found: {stage1_manifest_path}")
+    if not ground_truth_path.is_file():
+        raise FileNotFoundError(f"Ground-truth file not found: {ground_truth_path}")
+    on_roof_data = load_on_roof_json(on_roof_json) if on_roof_json is not None else None
+
+    s1 = Stage1Manifest.model_validate_json(stage1_manifest_path.read_text(encoding="utf-8"))
+    pin_resolutions = parse_ground_truth(ground_truth_path, fmt=ground_truth_format, tramex_wet_pct=tramex_wet_pct)
+    bg_path = _resolve_stage1_bg_path(s1, stage1_manifest_path)
+    validate_out_dir(out_dir)
+
+    weather = s1.weather.model_copy(deep=True)
+    if on_roof_data is not None:
+        weather.on_roof_editable_fields.update(on_roof_data)
+
+    zone_pins, enriched_resolutions = _bucket_pins_by_zone(s1, pin_resolutions)
+    (
+        verified_wet_zones, cleared_zones, unresolved_zones,
+        verified_wet_sqft, dry_sqft, unresolved_suspect_sqft,
+        unresolved_zone_ids, fp_breakdown,
+    ) = _resolve_suspect_zones(s1, zone_pins)
+
     fp_total = round(sum(fp_breakdown.values()), 2)
     suspect_total_sqft = round(sum(z.area_sqft for z in s1.suspect_zones), 2)
-    verified_wet_pct = round(
-        (100.0 * verified_wet_sqft / s1.total_roof_sqft) if s1.total_roof_sqft > 0 else 0.0,
-        2,
+    raw_wet_pct = (100.0 * verified_wet_sqft / s1.total_roof_sqft) if s1.total_roof_sqft > 0 else 0.0
+    verified_wet_pct = round(raw_wet_pct, 2)
+    exceeds = raw_wet_pct > ibc_threshold_pct
+    recommendation = (
+        "FULL_REPLACEMENT_RECOMMENDED" if exceeds
+        else ("LOCALIZED_TEAR_OFF_RECOVER_ELIGIBLE" if verified_wet_sqft > 0 else "NO_VERIFIED_WET_DETECTED")
     )
-    exceeds = verified_wet_pct > ibc_threshold_pct
-
-    if exceeds:
-        recommendation = "FULL_REPLACEMENT_RECOMMENDED"
-    elif verified_wet_sqft > 0:
-        recommendation = "LOCALIZED_TEAR_OFF_RECOVER_ELIGIBLE"
-    else:
-        recommendation = "NO_VERIFIED_WET_DETECTED"
 
     manifest_path = out_dir / "stage2_manifest.json"
     dxf_path = out_dir / "deliverable_aligned.dxf"
@@ -396,7 +230,7 @@ def run_stage2(
     pdf_path = out_dir / "deliverable_client_report.pdf"
 
     s2 = Stage2Manifest(
-        stage1_manifest_path=str(stage1_manifest_path.resolve()),
+        stage1_manifest_path=stage1_manifest_path.name,
         mode=s1.mode,
         project_meta=s1.project_meta,
         source_image_path=s1.source_image_path,
@@ -434,7 +268,6 @@ def run_stage2(
         },
     )
 
-    bg_path = Path(s1.rendered_base_plan_path) if s1.rendered_base_plan_path else None
     export_stage2_dxf(s1, s2, dxf_path)
     render_stage2_diagram(s2, bg_path, diagram_path)
     export_stage2_docx(s2, diagram_path, docx_path)

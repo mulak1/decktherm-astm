@@ -2,37 +2,58 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import json
 import math
 import re
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
+from urllib.parse import urljoin, urlparse
 
 import certifi
 import requests
-from astral import LocationInfo
-from astral.sun import sun
 
+from decktherm.cli_validation import (
+    parse_finite_float,
+    validate_lat_lon,
+    validate_survey_date,
+    validate_survey_hour,
+)
 from decktherm.models import WeatherFetchError, WeatherObservation, WeatherSummary
+from decktherm.weather_checks import compute_astm_checks, parse_iem_csv
 
-USER_AGENT = "DeckThermASTM/0.1 (support@decktherm.io)"
+__all__ = ["EXCLUDED_PROVIDERS", "fetch_weather_summary", "parse_iem_csv", "select_asos_stations"]
+
+USER_AGENT = "DeckThermASTM/0.1 (mulak1@gmail.com)"
 EXCLUDED_PROVIDERS = {"HADS", "APRSWXNET", "CA-HYDRO", "CWOP", "COOP", "NOS-NWLON"}
-SKY_RANK = {"CLR": 0, "FEW": 1, "SCT": 2, "BKN": 3, "OVC": 4, "VV": 5}
-KT_TO_MPH = 1.15078
+ALLOWED_NWS_HOSTS = {"api.weather.gov"}
+ALLOWED_IEM_HOSTS = {"mesonet.agron.iastate.edu"}
+
+# Approximate provincial anchors (network, center_lat, center_lon, fallback_tz) for Canada IEM ASOS
+_CA_IEM_NETWORKS: tuple[tuple[str, float, float, str], ...] = (
+    ("CA_BC_ASOS", 52.0, -125.0, "America/Vancouver"),
+    ("CA_AB_ASOS", 53.5, -114.0, "America/Edmonton"),
+    ("CA_SK_ASOS", 52.0, -106.0, "America/Regina"),
+    ("CA_MB_ASOS", 52.0, -98.0, "America/Winnipeg"),
+    ("CA_ON_ASOS", 46.0, -82.0, "America/Toronto"),
+    ("CA_QC_ASOS", 47.0, -72.0, "America/Toronto"),
+    ("CA_NB_ASOS", 46.5, -66.0, "America/Moncton"),
+    ("CA_NS_ASOS", 45.0, -63.5, "America/Halifax"),
+    ("CA_PE_ASOS", 46.3, -63.2, "America/Halifax"),
+    ("CA_NL_ASOS", 49.0, -56.0, "America/St_Johns"),
+    ("CA_YT_ASOS", 63.0, -135.0, "America/Whitehorse"),
+    ("CA_NT_ASOS", 64.0, -116.0, "America/Yellowknife"),
+    ("CA_NU_ASOS", 65.0, -90.0, "America/Rankin_Inlet"),
+)
 
 
 def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     r = 6371000.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = math.radians(lat2 - lat1)
-    dl = math.radians(lon2 - lon1)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2.0 * r * math.asin(math.sqrt(a))
+    return 2.0 * r * math.asin(math.sqrt(min(1.0, max(0.0, a))))
 
 
 def _bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -50,24 +71,63 @@ def _create_session() -> requests.Session:
     return session
 
 
+def _validate_allowed_https_url(url: str, allowed_hosts: set[str]) -> None:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host not in allowed_hosts:
+        raise WeatherFetchError(f"Disallowed weather URL {url!r}; permitted hosts: {sorted(allowed_hosts)}")
+
+
 def _get_with_retry(
-    session: requests.Session, url: str, params: dict[str, Any] | None = None
+    session: requests.Session,
+    url: str,
+    params: dict[str, Any] | None = None,
+    allowed_hosts: set[str] | None = None,
 ) -> requests.Response:
-    """GET with backoff on transient 429/5xx responses."""
+    """HTTPS GET with backoff strictly on transient 429/5xx/network errors (never retrying 4xx)."""
+    if allowed_hosts is not None:
+        _validate_allowed_https_url(url, allowed_hosts)
     delays = [1.5, 3.0]
     last_exc: Exception | None = None
     for attempt in range(len(delays) + 1):
         try:
-            resp = session.get(url, params=params, timeout=15)
+            cur_url = url
+            cur_params = params
+            resp: requests.Response | None = None
+            for _ in range(5):
+                resp = session.get(cur_url, params=cur_params, timeout=15, allow_redirects=False)
+                if 300 <= resp.status_code < 400 and resp.headers.get("Location"):
+                    next_url = urljoin(cur_url, resp.headers["Location"])
+                    resp.close()
+                    if allowed_hosts is not None:
+                        _validate_allowed_https_url(next_url, allowed_hosts)
+                    cur_url = next_url
+                    cur_params = None
+                    continue
+                break
+            assert resp is not None
+            if 300 <= resp.status_code < 400:
+                resp.close()
+                raise WeatherFetchError(f"Too many redirects for {url}")
             if resp.status_code in (429, 500, 502, 503, 504):
                 if attempt < len(delays):
                     retry_after = resp.headers.get("Retry-After")
                     wait = min(float(retry_after), 10.0) if retry_after and retry_after.isdigit() else delays[attempt]
+                    resp.close()
                     time.sleep(wait)
                     continue
                 resp.raise_for_status()
             resp.raise_for_status()
             return resp
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if status is not None and 400 <= status < 500 and status != 429:
+                raise
+            last_exc = exc
+            if attempt < len(delays):
+                time.sleep(delays[attempt])
+            else:
+                raise
         except requests.RequestException as exc:
             last_exc = exc
             if attempt < len(delays):
@@ -82,38 +142,57 @@ def select_asos_stations(
     stations_geojson: dict[str, Any], lat: float, lon: float
 ) -> list[dict[str, Any]]:
     """Filter NWS stations strictly to 4-char ICAO ASOS/AWOS stations (no HADS/hydro)."""
+    if not isinstance(stations_geojson, dict):
+        raise WeatherFetchError("NWS stations GeoJSON must be a JSON object.")
+    features = stations_geojson.get("features")
+    if not isinstance(features, list):
+        raise WeatherFetchError("NWS stations GeoJSON 'features' must be a JSON array.")
+
     tier1: list[dict[str, Any]] = []
     tier2: list[dict[str, Any]] = []
 
-    for feat in stations_geojson.get("features", []):
-        props = feat.get("properties", {})
+    for feat in features:
+        if not isinstance(feat, dict):
+            continue
+        props = feat.get("properties")
+        if not isinstance(props, dict):
+            continue
         sid = str(props.get("stationIdentifier") or "").strip().upper()
         provider = str(props.get("provider") or "").strip()
         prov_up = provider.upper()
         if not sid or prov_up in EXCLUDED_PROVIDERS:
             continue
 
-        coords = (feat.get("geometry") or {}).get("coordinates") or []
-        st_lon = float(coords[0]) if len(coords) >= 2 else None
-        st_lat = float(coords[1]) if len(coords) >= 2 else None
-        dist_val = (props.get("distance") or {}).get("value")
-        if dist_val is not None:
-            dist_m = float(dist_val)
-        elif st_lat is not None and st_lon is not None:
-            dist_m = _haversine_m(lat, lon, st_lat, st_lon)
-        else:
-            dist_m = float("inf")
+        geom = feat.get("geometry")
+        if geom is not None and not isinstance(geom, dict):
+            raise WeatherFetchError(f"NWS station {sid} 'geometry' must be a JSON object.")
+        coords = geom.get("coordinates") if isinstance(geom, dict) else None
+        st_lon: float | None = None
+        st_lat: float | None = None
+        if coords is not None:
+            if not isinstance(coords, list) or len(coords) == 1:
+                raise WeatherFetchError(f"NWS station {sid} 'geometry.coordinates' must be [lon, lat].")
+            if len(coords) >= 2:
+                st_lon = parse_finite_float(coords[0], f"station[{sid}].coordinates[0]", min_val=-180.0, max_val=180.0)
+                st_lat = parse_finite_float(coords[1], f"station[{sid}].coordinates[1]", min_val=-90.0, max_val=90.0)
 
-        bearing = (
-            _bearing_deg(lat, lon, st_lat, st_lon)
-            if st_lat is not None and st_lon is not None
-            else None
-        )
+        dist_obj = props.get("distance")
+        if dist_obj is not None and not isinstance(dist_obj, dict):
+            raise WeatherFetchError(f"NWS station {sid} 'distance' must be a JSON object.")
+        dist_val = dist_obj.get("value") if isinstance(dist_obj, dict) else None
+        if dist_val is not None:
+            dist_m: float | None = round(parse_finite_float(dist_val, f"station[{sid}].distance.value", min_val=0.0), 1)
+        elif st_lat is not None and st_lon is not None:
+            dist_m = round(_haversine_m(lat, lon, st_lat, st_lon), 1)
+        else:
+            dist_m = None
+
+        bearing = _bearing_deg(lat, lon, st_lat, st_lon) if (st_lat is not None and st_lon is not None) else None
         entry = {
             "station_id": sid,
             "station_name": str(props.get("name") or sid),
             "provider": provider,
-            "distance_m": round(dist_m, 1),
+            "distance_m": dist_m,
             "bearing_deg": bearing,
         }
         if ("ASOS" in prov_up or "AWOS" in prov_up) and re.match(r"^[A-Z0-9]{4}$", sid):
@@ -121,247 +200,50 @@ def select_asos_stations(
         elif prov_up in ("OTHER-MTR", "") and re.match(r"^[KPCT][A-Z0-9]{3}$", sid):
             tier2.append(entry)
 
-    tier1.sort(key=lambda item: item["distance_m"])
-    tier2.sort(key=lambda item: item["distance_m"])
+    tier1.sort(key=lambda item: (item["distance_m"] is None, item["distance_m"] or 0.0))
+    tier2.sort(key=lambda item: (item["distance_m"] is None, item["distance_m"] or 0.0))
     return tier1 + tier2
 
 
-def _parse_float(val: str | None) -> float | None:
-    if val is None:
-        return None
-    s = val.strip()
-    if not s or s.upper() == "M":
-        return None
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
-
-def _dominant_sky_cover(row: dict[str, str], metar: str) -> str | None:
-    best_code: str | None = None
-    best_rank = -1
-    for col in ("skyc1", "skyc2", "skyc3", "skyc4"):
-        code = (row.get(col) or "").strip().upper()
-        if code in SKY_RANK and SKY_RANK[code] > best_rank:
-            best_rank = SKY_RANK[code]
-            best_code = code
-    if best_code is None and metar:
-        for tok in metar.split():
-            prefix = tok[:3].upper()
-            if prefix in SKY_RANK and SKY_RANK[prefix] > best_rank:
-                best_rank = SKY_RANK[prefix]
-                best_code = prefix
-    return best_code
-
-
-def parse_iem_csv(csv_text: str) -> list[WeatherObservation]:
-    """Parse IEM ASOS CSV rows (`M` missing, `T` trace, knots->mph, `skyc1..4`)."""
-    lines = [ln for ln in csv_text.splitlines() if ln.strip() and not ln.startswith("#")]
-    if len(lines) < 2:
-        return []
-    reader = csv.DictReader(io.StringIO("\n".join(lines)))
-    observations: list[WeatherObservation] = []
-    for row in reader:
-        valid_raw = (row.get("valid") or "").strip()
-        if not valid_raw:
-            continue
-        ts = valid_raw.replace(" ", "T")
-        if not ts.endswith("Z") and "+" not in ts:
-            ts += "Z"
-        sknt = _parse_float(row.get("sknt"))
-        gust_kt = _parse_float(row.get("gust"))
-        p01i_raw = (row.get("p01i") or "").strip().upper()
-        if p01i_raw == "T":
-            precip_in: float | None = 0.0
-            precip_trace = True
-        else:
-            precip_in = _parse_float(p01i_raw)
-            precip_trace = False
-        metar = (row.get("metar") or "").strip()
-        observations.append(
-            WeatherObservation(
-                timestamp_utc=ts,
-                tmpf=_parse_float(row.get("tmpf")),
-                dwpf=_parse_float(row.get("dwpf")),
-                relh=_parse_float(row.get("relh")),
-                drct=_parse_float(row.get("drct")),
-                wind_mph=round(sknt * KT_TO_MPH, 2) if sknt is not None else None,
-                gust_mph=round(gust_kt * KT_TO_MPH, 2) if gust_kt is not None else None,
-                precip_in=precip_in,
-                precip_trace=precip_trace,
-                sky_cover=_dominant_sky_cover(row, metar),
-                raw_metar=metar,
-            )
-        )
-    return observations
-
-
-def _parse_obs_utc(obs: WeatherObservation) -> datetime:
-    ts = obs.timestamp_utc.replace("Z", "+00:00")
-    dt = datetime.fromisoformat(ts)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
-def compute_astm_checks(
-    lat: float,
-    lon: float,
-    survey_date_str: str,
-    tz_name: str,
-    observations: list[WeatherObservation],
-    survey_hour_local: int | None = None,
-) -> tuple[str | None, str | None, dict[str, str], dict[str, Any]]:
-    """Evaluate ASTM C1153 solar, post-sunset window, 24h precip, wind, and dew-point spread."""
-    tz = ZoneInfo(tz_name)
-    sdate = date.fromisoformat(survey_date_str)
-    loc = LocationInfo("Site", "US", tz_name, lat, lon)
-    solar = sun(loc.observer, date=sdate, tzinfo=tz)
-    sunrise_dt = solar["sunrise"]
-    sunset_dt = solar["sunset"]
-
-    rec_start = sunset_dt + timedelta(hours=1)
-    rec_end = sunset_dt + timedelta(hours=4)
-    if survey_hour_local is not None:
-        target_dt = datetime(sdate.year, sdate.month, sdate.day, survey_hour_local, 0, tzinfo=tz)
-        if target_dt < sunrise_dt:
-            target_dt += timedelta(days=1)
-        hours_post = round((target_dt - sunset_dt).total_seconds() / 3600.0, 2)
-        eval_start = target_dt - timedelta(hours=1)
-        eval_end = target_dt + timedelta(hours=1)
-    else:
-        hours_post = 2.0
-        eval_start = rec_start
-        eval_end = rec_end
-
-    if 1.0 <= hours_post <= 4.0:
-        window_check = {
-            "status": "PASS",
-            "hours_post_sunset": hours_post,
-            "detail": f"Survey time is {hours_post}h post-sunset (within 1-4h ASTM C1153 window).",
-        }
-    elif 0.5 <= hours_post <= 5.0:
-        window_check = {
-            "status": "WARN",
-            "hours_post_sunset": hours_post,
-            "detail": f"Survey time ({hours_post}h post-sunset) is near edge of 1-4h window.",
-        }
-    else:
-        window_check = {
-            "status": "FAIL",
-            "hours_post_sunset": hours_post,
-            "detail": f"Survey time ({hours_post}h post-sunset) outside recommended 1-4h window.",
-        }
-
-    # Daytime solar load: [sunrise + 1h, sunset - 1h]
-    day_start = (sunrise_dt + timedelta(hours=1)).astimezone(timezone.utc)
-    day_end = (sunset_dt - timedelta(hours=1)).astimezone(timezone.utc)
-    day_obs = [
-        o for o in observations if day_start <= _parse_obs_utc(o) <= day_end and o.sky_cover is not None
-    ]
-    if day_obs:
-        clear_count = sum(1 for o in day_obs if o.sky_cover in ("CLR", "FEW", "SCT"))
-        clear_pct = round(100.0 * clear_count / len(day_obs), 1)
-        solar_status = "PASS" if clear_pct >= 60.0 else ("WARN" if clear_pct >= 30.0 else "FAIL")
-        solar_check = {
-            "status": solar_status,
-            "clear_or_sct_pct": clear_pct,
-            "detail": f"{clear_pct}% daytime observations CLR/FEW/SCT ({clear_count}/{len(day_obs)}).",
-        }
-    else:
-        solar_check = {
-            "status": "UNKNOWN",
-            "clear_or_sct_pct": None,
-            "detail": "No daytime sky-cover observations available.",
-        }
-
-    # 24h precip prior to survey window
-    p_end = eval_start.astimezone(timezone.utc)
-    p_start = p_end - timedelta(hours=24)
-    p_obs = [o for o in observations if p_start <= _parse_obs_utc(o) <= p_end]
-    total_precip = round(sum(o.precip_in or 0.0 for o in p_obs), 3)
-    trace_obs = any(o.precip_trace for o in p_obs)
-    if total_precip > 0.0:
-        precip_status = "FAIL"
-        precip_detail = f"{total_precip:.2f} in precipitation recorded in prior 24h."
-    elif trace_obs:
-        precip_status = "WARN"
-        precip_detail = "Trace ('T') precipitation observed in prior 24h; verify dry membrane."
-    else:
-        precip_status = "PASS"
-        precip_detail = "0.00 in precipitation recorded in prior 24h."
-    precip_check = {
-        "status": precip_status,
-        "total_in": total_precip,
-        "trace_observed": trace_obs,
-        "detail": precip_detail,
-    }
-
-    # Wind <= 15 mph & dew-point spread in survey window
-    w_start = eval_start.astimezone(timezone.utc)
-    w_end = eval_end.astimezone(timezone.utc)
-    win_obs = [o for o in observations if w_start <= _parse_obs_utc(o) <= w_end]
-    winds = [o.wind_mph for o in win_obs if o.wind_mph is not None]
-    gusts = [o.gust_mph for o in win_obs if o.gust_mph is not None]
-    max_wind = max(winds) if winds else None
-    max_gust = max(gusts) if gusts else None
-    if max_wind is None:
-        wind_check = {"status": "UNKNOWN", "max_wind_mph": None, "max_gust_mph": None, "detail": "No wind data."}
-    elif max_wind > 15.0:
-        wind_check = {
-            "status": "FAIL",
-            "max_wind_mph": max_wind,
-            "max_gust_mph": max_gust,
-            "detail": f"Max sustained wind {max_wind} mph exceeds 15 mph ASTM C1153 limit.",
-        }
-    elif max_gust is not None and max_gust > 15.0:
-        wind_check = {
-            "status": "WARN",
-            "max_wind_mph": max_wind,
-            "max_gust_mph": max_gust,
-            "detail": f"Sustained wind {max_wind} mph <= 15 mph, but gusts reached {max_gust} mph.",
-        }
-    else:
-        wind_check = {
-            "status": "PASS",
-            "max_wind_mph": max_wind,
-            "max_gust_mph": max_gust,
-            "detail": f"Max wind {max_wind} mph within 15 mph limit.",
-        }
-
-    spreads = [round(o.tmpf - o.dwpf, 2) for o in win_obs if o.tmpf is not None and o.dwpf is not None]
-    if not spreads:
-        dew_check = {"status": "UNKNOWN", "min_spread_f": None, "detail": "No temp/dewpoint data."}
-    else:
-        min_spread = min(spreads)
-        dew_status = "PASS" if min_spread >= 4.0 else ("WARN" if min_spread > 0.0 else "FAIL")
-        dew_check = {
-            "status": dew_status,
-            "min_spread_f": min_spread,
-            "detail": f"Minimum temp/dew-point spread {min_spread} °F.",
-        }
-
-    statuses = [c["status"] for c in (solar_check, window_check, precip_check, wind_check, dew_check)]
-    if "FAIL" in statuses:
-        overall = "FAIL"
-    elif "WARN" in statuses:
-        overall = "WARN"
-    elif all(s == "PASS" for s in statuses):
-        overall = "PASS"
-    else:
-        overall = "WARN"
-
-    checks = {
-        "solar_load": solar_check,
-        "post_sunset_window": window_check,
-        "precip_24h": precip_check,
-        "wind_15mph": wind_check,
-        "dew_point_spread": dew_check,
-        "overall_status": overall,
-    }
-    rec_win = {"start": rec_start.isoformat(), "end": rec_end.isoformat()}
-    return sunrise_dt.isoformat(), sunset_dt.isoformat(), rec_win, checks
+def _select_canadian_iem_candidates(
+    session: requests.Session, lat: float, lon: float
+) -> tuple[list[dict[str, Any]], str]:
+    """Resolve nearest Canadian ICAO ASOS stations via IEM GeoJSON when NWS returns 404."""
+    ranked = sorted(_CA_IEM_NETWORKS, key=lambda n: _haversine_m(lat, lon, n[1], n[2]))
+    candidates: list[dict[str, Any]] = []
+    fallback_tz = ranked[0][3]
+    for net, _, _, net_tz in ranked[:2]:
+        url = f"https://mesonet.agron.iastate.edu/geojson/network/{net}.geojson"
+        resp = _get_with_retry(session, url, allowed_hosts=ALLOWED_IEM_HOSTS)
+        data = resp.json()
+        for feat in (data.get("features") or []) if isinstance(data, dict) else []:
+            if not isinstance(feat, dict):
+                continue
+            props = feat.get("properties")
+            geom = feat.get("geometry")
+            if not isinstance(props, dict) or not isinstance(geom, dict):
+                continue
+            coords = geom.get("coordinates")
+            sid = str(props.get("sid") or feat.get("id") or "").strip().upper()
+            if not props.get("online") or not re.match(r"^C[A-Z0-9]{3}$", sid) or not isinstance(coords, list) or len(coords) < 2:
+                continue
+            try:
+                st_lon = parse_finite_float(coords[0], f"ca_station[{sid}].lon", min_val=-180.0, max_val=180.0)
+                st_lat = parse_finite_float(coords[1], f"ca_station[{sid}].lat", min_val=-90.0, max_val=90.0)
+            except (TypeError, ValueError):
+                continue
+            dist_m = round(_haversine_m(lat, lon, st_lat, st_lon), 1)
+            candidates.append({
+                "station_id": sid,
+                "station_name": str(props.get("sname") or sid),
+                "provider": net,
+                "distance_m": dist_m,
+                "bearing_deg": _bearing_deg(lat, lon, st_lat, st_lon),
+                "tzname": str(props.get("tzname") or net_tz),
+            })
+    candidates.sort(key=lambda item: item["distance_m"])
+    tz_name = candidates[0]["tzname"] if candidates else fallback_tz
+    return candidates, tz_name
 
 
 def _build_fallback_summary(lat: float, lon: float, survey_date: str, reason: str) -> WeatherSummary:
@@ -377,6 +259,58 @@ def _build_fallback_summary(lat: float, lon: float, survey_date: str, reason: st
     )
 
 
+def _load_offline_weather(
+    offline_weather_path: Path, lat: float, lon: float, survey_date: str, survey_hour_local: int | None
+) -> WeatherSummary:
+    if not offline_weather_path.is_file():
+        raise FileNotFoundError(f"Offline weather file not found: {offline_weather_path}")
+    raw = json.loads(offline_weather_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"Offline weather JSON must be a JSON object: {offline_weather_path}")
+    if "station_id" in raw and "astm_checks" in raw and "nws_stations" not in raw:
+        return WeatherSummary.model_validate(raw)
+
+    pts, stations = raw.get("nws_points"), raw.get("nws_stations")
+    if not isinstance(pts, dict) or not isinstance(stations, dict):
+        raise ValueError(f"Offline weather fixture must include 'nws_points' and 'nws_stations': {offline_weather_path}")
+    pts_props = pts.get("properties")
+    if not isinstance(pts_props, dict):
+        raise ValueError(f"Offline weather 'nws_points.properties' must be a JSON object: {offline_weather_path}")
+    if not isinstance(stations.get("features"), list):
+        raise ValueError(f"Offline weather 'nws_stations.features' must be a JSON array: {offline_weather_path}")
+    tz_raw = pts_props.get("timeZone") or raw.get("timezone") or "UTC"
+    if not isinstance(tz_raw, str):
+        raise ValueError(f"Offline weather timezone must be a string, got {type(tz_raw).__name__}.")
+    tz_name = tz_raw.strip() or "UTC"
+    candidates = select_asos_stations(stations, lat, lon)
+    if not candidates:
+        raise WeatherFetchError("No valid ASOS/AWOS station found in offline fixture.")
+    chosen = candidates[0]
+    by_station = raw.get("iem_csv_by_station")
+    if by_station is not None and not isinstance(by_station, dict):
+        raise ValueError(f"Offline weather 'iem_csv_by_station' must be a JSON object: {offline_weather_path}")
+    csv_raw = raw.get("iem_csv") if raw.get("iem_csv") is not None else (by_station or {}).get(chosen["station_id"], "")
+    if not isinstance(csv_raw, str):
+        raise ValueError(f"Offline weather IEM CSV payload must be a string: {offline_weather_path}")
+    obs = parse_iem_csv(csv_raw)
+    sunrise, sunset, rec_win, checks = compute_astm_checks(lat, lon, survey_date, tz_name, obs, survey_hour_local)
+    return WeatherSummary(
+        source_label="Nearest Station Reference",
+        fetch_status="OFFLINE_FIXTURE",
+        station_id=chosen["station_id"],
+        station_name=chosen["station_name"],
+        distance_m=chosen["distance_m"],
+        bearing_deg=chosen["bearing_deg"],
+        timezone=tz_name,
+        survey_date=survey_date,
+        sunrise_local=sunrise,
+        sunset_local=sunset,
+        recommended_window_local=rec_win,
+        observations=obs,
+        astm_checks=checks,
+    )
+
+
 def fetch_weather_summary(
     lat: float,
     lon: float,
@@ -385,108 +319,89 @@ def fetch_weather_summary(
     survey_hour_local: int | None = None,
     allow_fallback: bool = True,
 ) -> WeatherSummary:
-    """Fetch nearest NWS+IEM ASOS station weather log or parse an offline mock bundle."""
+    """Fetch nearest NWS+IEM ASOS (or Canadian IEM ASOS) weather log or parse an offline bundle."""
+    lat, lon = validate_lat_lon(lat, lon)
+    survey_date = validate_survey_date(survey_date)
+    validate_survey_hour(survey_hour_local)
+
     if offline_weather_path is not None:
-        raw = json.loads(offline_weather_path.read_text(encoding="utf-8"))
-        if "station_id" in raw and "astm_checks" in raw and "nws_stations" not in raw:
-            return WeatherSummary.model_validate(raw)
+        return _load_offline_weather(offline_weather_path, lat, lon, survey_date, survey_hour_local)
 
-        # Raw NWS + IEM fixture bundle -> exercise full station filtering & CSV parser
-        pts = raw["nws_points"]
-        tz_name = str(pts.get("properties", {}).get("timeZone") or raw.get("timezone") or "UTC")
-        candidates = select_asos_stations(raw["nws_stations"], lat, lon)
-        if not candidates:
-            raise WeatherFetchError("No valid ASOS/AWOS station found in offline fixture.")
-        chosen = candidates[0]
-        csv_text = raw.get("iem_csv") or (raw.get("iem_csv_by_station") or {}).get(
-            chosen["station_id"], ""
-        )
-        obs = parse_iem_csv(csv_text)
-        sunrise, sunset, rec_win, checks = compute_astm_checks(
-            lat, lon, survey_date, tz_name, obs, survey_hour_local
-        )
-        return WeatherSummary(
-            source_label="Nearest Station Reference",
-            fetch_status="OFFLINE_FIXTURE",
-            station_id=chosen["station_id"],
-            station_name=chosen["station_name"],
-            distance_m=chosen["distance_m"],
-            bearing_deg=chosen["bearing_deg"],
-            timezone=tz_name,
-            survey_date=survey_date,
-            sunrise_local=sunrise,
-            sunset_local=sunset,
-            recommended_window_local=rec_win,
-            observations=obs,
-            astm_checks=checks,
-        )
+    with _create_session() as session:
+        try:
+            candidates: list[dict[str, Any]] = []
+            tz_name = "UTC"
+            fetch_status = "LIVE_NWS_IEM"
+            try:
+                pts_resp = _get_with_retry(
+                    session, f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", allowed_hosts=ALLOWED_NWS_HOSTS
+                )
+                pts_json = pts_resp.json()
+                if not isinstance(pts_json, dict) or not isinstance(pts_json.get("properties"), dict):
+                    raise WeatherFetchError("NWS points response missing valid 'properties' object.")
+                props = pts_json["properties"]
+                stations_url = props.get("observationStations")
+                if not isinstance(stations_url, str) or not stations_url:
+                    raise WeatherFetchError("NWS points response missing 'observationStations' URL.")
+                _validate_allowed_https_url(stations_url, ALLOWED_NWS_HOSTS)
+                tz_name = str(props.get("timeZone") or "UTC")
+                st_resp = _get_with_retry(session, stations_url, allowed_hosts=ALLOWED_NWS_HOSTS)
+                candidates = select_asos_stations(st_resp.json(), lat, lon)
+            except requests.HTTPError as exc:
+                status = exc.response.status_code if exc.response is not None else None
+                if status == 404 and 41.6 <= lat <= 83.5 and -141.0 <= lon <= -52.0:
+                    candidates, tz_name = _select_canadian_iem_candidates(session, lat, lon)
+                    fetch_status = "LIVE_IEM_CA"
+                else:
+                    raise
 
-    session = _create_session()
-    try:
-        pts_resp = _get_with_retry(session, f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}")
-        pts_json = pts_resp.json()
-        props = pts_json.get("properties", {})
-        stations_url = props["observationStations"]
-        tz_name = str(props.get("timeZone") or "UTC")
+            if not candidates:
+                raise WeatherFetchError("No 4-char ICAO ASOS/AWOS stations found near site.")
 
-        st_resp = _get_with_retry(session, stations_url)
-        candidates = select_asos_stations(st_resp.json(), lat, lon)
-        if not candidates:
-            raise WeatherFetchError("No 4-char ICAO ASOS/AWOS stations found near site.")
+            sdate = date.fromisoformat(survey_date)
+            d1, d2 = sdate - timedelta(days=2), sdate + timedelta(days=2)
+            chosen: dict[str, Any] | None = None
+            obs: list[WeatherObservation] = []
+            for cand in candidates[:3]:
+                params = {
+                    "station": cand["station_id"],
+                    "data": ["tmpf", "dwpf", "relh", "drct", "sknt", "gust", "p01i", "skyc1", "skyc2", "skyc3", "skyc4", "vsby", "metar"],
+                    "year1": d1.year, "month1": d1.month, "day1": d1.day,
+                    "year2": d2.year, "month2": d2.month, "day2": d2.day,
+                    "tz": "Etc/UTC", "format": "onlycomma", "report_type": ["3", "4"],
+                    "missing": "M", "trace": "T", "direct": "no",
+                }
+                iem_resp = _get_with_retry(
+                    session,
+                    "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py",
+                    params=params,
+                    allowed_hosts=ALLOWED_IEM_HOSTS,
+                )
+                parsed = parse_iem_csv(iem_resp.text)
+                if parsed:
+                    chosen, obs = cand, parsed
+                    break
 
-        sdate = date.fromisoformat(survey_date)
-        d1 = sdate - timedelta(days=2)
-        d2 = sdate + timedelta(days=2)
+            if chosen is None:
+                raise WeatherFetchError("ASOS candidates returned zero METAR/SPECI observations.")
 
-        chosen: dict[str, Any] | None = None
-        obs: list[WeatherObservation] = []
-        for cand in candidates[:3]:
-            params = {
-                "station": cand["station_id"],
-                "data": [
-                    "tmpf", "dwpf", "relh", "drct", "sknt", "gust",
-                    "p01i", "skyc1", "skyc2", "skyc3", "skyc4", "vsby", "metar",
-                ],
-                "year1": d1.year, "month1": d1.month, "day1": d1.day,
-                "year2": d2.year, "month2": d2.month, "day2": d2.day,
-                "tz": "Etc/UTC",
-                "format": "onlycomma",
-                "report_type": ["3", "4"],
-                "missing": "M",
-                "trace": "T",
-                "direct": "no",
-            }
-            iem_resp = _get_with_retry(
-                session, "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py", params=params
+            sunrise, sunset, rec_win, checks = compute_astm_checks(lat, lon, survey_date, tz_name, obs, survey_hour_local)
+            return WeatherSummary(
+                source_label="Nearest Station Reference",
+                fetch_status=fetch_status,
+                station_id=chosen["station_id"],
+                station_name=chosen["station_name"],
+                distance_m=chosen["distance_m"],
+                bearing_deg=chosen["bearing_deg"],
+                timezone=tz_name,
+                survey_date=survey_date,
+                sunrise_local=sunrise,
+                sunset_local=sunset,
+                recommended_window_local=rec_win,
+                observations=obs,
+                astm_checks=checks,
             )
-            parsed = parse_iem_csv(iem_resp.text)
-            if parsed:
-                chosen = cand
-                obs = parsed
-                break
-
-        if chosen is None:
-            raise WeatherFetchError("ASOS candidates returned zero METAR/SPECI observations.")
-
-        sunrise, sunset, rec_win, checks = compute_astm_checks(
-            lat, lon, survey_date, tz_name, obs, survey_hour_local
-        )
-        return WeatherSummary(
-            source_label="Nearest Station Reference",
-            fetch_status="LIVE_NWS_IEM",
-            station_id=chosen["station_id"],
-            station_name=chosen["station_name"],
-            distance_m=chosen["distance_m"],
-            bearing_deg=chosen["bearing_deg"],
-            timezone=tz_name,
-            survey_date=survey_date,
-            sunrise_local=sunrise,
-            sunset_local=sunset,
-            recommended_window_local=rec_win,
-            observations=obs,
-            astm_checks=checks,
-        )
-    except Exception as exc:
-        if not allow_fallback:
-            raise WeatherFetchError(f"Weather fetch failed: {exc}") from exc
-        return _build_fallback_summary(lat, lon, survey_date, str(exc))
+        except Exception as exc:
+            if not allow_fallback:
+                raise WeatherFetchError(f"Weather fetch failed: {exc}") from exc
+            return _build_fallback_summary(lat, lon, survey_date, str(exc))

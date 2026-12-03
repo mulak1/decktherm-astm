@@ -41,20 +41,27 @@ function pinColor(classification) {
 
 function computeStage2Metrics() {
   const { data } = state;
-  const wetZoneIds = new Set();
+  const pinsByZone = new Map();
   for (const pin of data.stage2.pin_resolutions) {
-    if (getEffectiveClass(pin) === 'Wet') wetZoneIds.add(pin.zone_id);
+    if (!pinsByZone.has(pin.zone_id)) pinsByZone.set(pin.zone_id, []);
+    pinsByZone.get(pin.zone_id).push(pin);
   }
+  const wetZoneIds = new Set();
   const allZones = [...data.stage1.suspect_zones, ...data.stage1.dry_control_zones];
   let wetSqft = 0;
   for (const z of allZones) {
-    if (wetZoneIds.has(z.id)) wetSqft += z.sqft;
+    const zPins = pinsByZone.get(z.id) || [];
+    if (!zPins.length) continue;
+    const wetCount = zPins.filter((p) => getEffectiveClass(p) === 'Wet').length;
+    if (wetCount > 0) {
+      wetZoneIds.add(z.id);
+      wetSqft += Math.round((z.sqft * wetCount / zPins.length) * 100) / 100;
+    }
   }
+  wetSqft = Math.round(wetSqft * 100) / 100;
   const wetPct = (wetSqft / data.total_roof_sqft) * 100;
   const thresholdValid = !state.ibcThresholdError && state.ibcThresholdPct !== null;
-  const exceeds = thresholdValid
-    ? Number(wetPct.toFixed(2)) > Number(state.ibcThresholdPct.toFixed(2))
-    : null;
+  const exceeds = thresholdValid ? wetPct > state.ibcThresholdPct : null;
   return { wetZoneIds, wetSqft, wetPct, exceeds };
 }
 
@@ -147,15 +154,16 @@ function renderSvgMap() {
     const color = pinColor(getEffectiveClass(pin));
     const isSel = pin.pin_id === state.selectedPinId;
     const g = svgEl('g', {
-      role: 'button', tabindex: '0', 'data-pin-id': pin.pin_id,
+      role: 'button', tabindex: '0', 'data-pin-id': pin.pin_id, 'aria-pressed': String(isSel),
       'aria-label': `Inspect pin ${pin.pin_id} in zone ${pin.zone_id}`,
     });
     const lx = pin.pin_id === 'C-07' ? cx - 17 : cx + 11;
     const ly = pin.pin_id === 'C-07' ? cy - 28 : cy - 8;
-    const hx = Math.min(cx - 10, lx);
-    const hy = Math.min(cy - 10, ly);
+    const hitSize = 76;
+    const hx = Math.max(0, Math.min(920 - hitSize, cx - hitSize / 2));
+    const hy = Math.max(0, Math.min(640 - hitSize, cy - hitSize / 2));
     g.appendChild(svgEl('rect', {
-      x: hx, y: hy, width: Math.max(cx + 10, lx + 34) - hx, height: Math.max(cy + 10, ly + 16) - hy,
+      x: hx, y: hy, width: hitSize, height: hitSize,
       fill: 'transparent', stroke: 'none',
     }));
     g.appendChild(svgEl('circle', {
@@ -210,8 +218,11 @@ function renderInspector() {
   byId('layer-wet-label').textContent = isStage2 ? 'IR_VERIFIED_WET' : 'IR_VERIFIED_WET (Stage 2)';
 
   const statusPill = byId('stage-status-pill');
+  const ibcInput = byId('ibc-threshold-input');
   const ibcBadge = byId('ibc-verdict-badge');
   const reclassGroup = byId('stage2-reclass-group');
+  const thresholdInvalid = Boolean(state.ibcThresholdError || state.ibcThresholdPct === null);
+  ibcInput.setAttribute('aria-invalid', String(thresholdInvalid));
 
   if (!isStage2) {
     statusPill.className = 'pill pill-warn';
@@ -232,20 +243,32 @@ function renderInspector() {
     byId('metric-second-value').textContent = `${metrics.wetSqft.toLocaleString('en-US')} sq ft`;
     byId('metric-third-label').textContent = 'Verified % of Roof';
     byId('metric-third-value').textContent = `${metrics.wetPct.toFixed(2)}%`;
-    if (state.ibcThresholdError || state.ibcThresholdPct === null) {
+    if (thresholdInvalid) {
       ibcBadge.className = 'pill pill-warn';
-      ibcBadge.textContent = state.ibcThresholdError || 'Enter IBC threshold (1%–100%)';
+      ibcBadge.textContent = state.ibcThresholdError || 'Enter IBC threshold (0%–100%]';
     } else {
-      const threshLabel = state.ibcThresholdPct.toFixed(2);
+      const threshVal = state.ibcThresholdPct;
+      const threshLabel = Number(threshVal.toFixed(2)) === threshVal
+        ? threshVal.toFixed(2)
+        : String(threshVal);
+      let wetLabel = metrics.wetPct.toFixed(2);
+      for (const digits of [2, 3, 4]) {
+        const cand = metrics.wetPct.toFixed(digits);
+        const candNum = Number(cand);
+        const consistent = metrics.exceeds ? candNum > threshVal : candNum <= threshVal;
+        wetLabel = cand;
+        if (consistent) break;
+      }
       ibcBadge.className = metrics.exceeds ? 'pill pill-wet' : 'pill pill-ok';
       ibcBadge.textContent = metrics.exceeds
-        ? `${metrics.wetPct.toFixed(2)}% > ${threshLabel}% IBC Threshold: Full Replacement Review`
-        : `${metrics.wetPct.toFixed(2)}% <= ${threshLabel}% IBC Limit: Localized Recover Eligible`;
+        ? `${wetLabel}% > ${threshLabel}% IBC Threshold: Full Replacement Review`
+        : `${wetLabel}% <= ${threshLabel}% IBC Limit: Localized Recover Eligible`;
     }
     reclassGroup.classList.remove('is-hidden');
   }
 
   const pinRow = byId('pin-selector-row');
+  const focusedChipId = pinRow.contains(document.activeElement) ? document.activeElement.textContent : null;
   pinRow.replaceChildren();
   for (const pin of data.stage2.pin_resolutions) {
     const btn = document.createElement('button');
@@ -255,6 +278,7 @@ function renderInspector() {
     btn.setAttribute('aria-pressed', String(pin.pin_id === state.selectedPinId));
     btn.addEventListener('click', () => { state.selectedPinId = pin.pin_id; renderAll(); });
     pinRow.appendChild(btn);
+    if (focusedChipId === pin.pin_id) btn.focus({ preventScroll: true });
   }
 
   const activePin = data.stage2.pin_resolutions.find((p) => p.pin_id === state.selectedPinId) || data.stage2.pin_resolutions[0];
@@ -348,9 +372,9 @@ function bindEvents() {
   const syncIbcThreshold = (evt) => {
     const raw = evt.target.value.trim();
     const val = Number(raw);
-    if (raw === '' || !Number.isFinite(val) || val < 1 || val > 100) {
+    if (raw === '' || !Number.isFinite(val) || val <= 0 || val > 100) {
       state.ibcThresholdPct = null;
-      state.ibcThresholdError = 'Enter IBC threshold (1%–100%)';
+      state.ibcThresholdError = 'Enter IBC threshold (0%–100%]';
     } else {
       state.ibcThresholdPct = val;
       state.ibcThresholdError = '';
@@ -366,43 +390,46 @@ function bindEvents() {
   });
 
   const updateWeather = () => {
-    const windRaw = byId('onroof-wind').value.trim();
+    const windInput = byId('onroof-wind');
+    const windRaw = windInput.value.trim();
     const wind = Number(windRaw);
-    if (windRaw === '' || !Number.isFinite(wind) || wind < 0) {
-      byId('check-wind').className = 'pill pill-warn';
-      byId('check-wind').textContent = 'INVALID (Enter >= 0 mph)';
-    } else if (wind < 15.0) {
-      byId('check-wind').className = 'pill pill-ok';
-      byId('check-wind').textContent = 'PASS (< 15 mph)';
-    } else {
-      byId('check-wind').className = 'pill pill-warn';
-      byId('check-wind').textContent = 'CAUTION (>= 15 mph)';
-    }
+    const windInvalid = windRaw === '' || !Number.isFinite(wind) || wind < 0;
+    windInput.setAttribute('aria-invalid', String(windInvalid));
+    byId('check-wind').className = windInvalid || wind >= 15.0 ? 'pill pill-warn' : 'pill pill-ok';
+    byId('check-wind').textContent = windInvalid ? 'INVALID (Enter >= 0 mph)' : (wind < 15.0 ? 'PASS (< 15 mph)' : 'CAUTION (>= 15 mph)');
+
     const dewPoint = state.data?.weather?.observations?.dew_point_f ?? 41.0;
-    const ambRaw = byId('onroof-ambient').value.trim();
+    const ambInput = byId('onroof-ambient');
+    const ambRaw = ambInput.value.trim();
     const amb = Number(ambRaw);
-    if (ambRaw === '' || !Number.isFinite(amb)) {
-      byId('check-dew').className = 'pill pill-warn';
-      byId('check-dew').textContent = 'INVALID (Enter Ambient F)';
-    } else {
-      const dewOk = amb > dewPoint;
-      byId('check-dew').className = dewOk ? 'pill pill-ok' : 'pill pill-warn';
-      byId('check-dew').textContent = dewOk ? 'PASS (Above Dew Point)' : 'CAUTION (Near Dew Point)';
-    }
+    const ambInvalid = ambRaw === '' || !Number.isFinite(amb);
+    ambInput.setAttribute('aria-invalid', String(ambInvalid));
+    const dewOk = !ambInvalid && amb > dewPoint;
+    byId('check-dew').className = dewOk ? 'pill pill-ok' : 'pill pill-warn';
+    byId('check-dew').textContent = ambInvalid ? 'INVALID (Enter Ambient F)' : (dewOk ? 'PASS (Above Dew Point)' : 'CAUTION (Near Dew Point)');
   };
   byId('onroof-wind').addEventListener('input', updateWeather);
   byId('onroof-ambient').addEventListener('input', updateWeather);
 
   const tabs = [['tab-docx', 'panel-docx'], ['tab-weather', 'panel-weather'], ['tab-dxf', 'panel-dxf']];
-  for (const [btnId, panelId] of tabs) {
-    byId(btnId).addEventListener('click', () => {
-      for (const [b, p] of tabs) {
-        const active = b === btnId;
-        byId(b).setAttribute('aria-selected', String(active));
-        byId(p).classList.toggle('is-hidden', !active);
+  const activateTab = (idx, focusBtn = false) => {
+    const [targetBtn] = tabs[idx];
+    for (const [b, p] of tabs) {
+      const active = b === targetBtn;
+      byId(b).setAttribute('aria-selected', String(active));
+      byId(p).classList.toggle('is-hidden', !active);
+    }
+    if (focusBtn) byId(targetBtn).focus();
+  };
+  tabs.forEach(([btnId], idx) => {
+    byId(btnId).addEventListener('click', () => activateTab(idx));
+    byId(btnId).addEventListener('keydown', (evt) => {
+      if (evt.key === 'ArrowRight' || evt.key === 'ArrowLeft') {
+        evt.preventDefault();
+        activateTab((idx + (evt.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length, true);
       }
     });
-  }
+  });
 }
 
 function initIntakeForm() {
@@ -418,7 +445,7 @@ function initIntakeForm() {
     const body = encodeURIComponent(
       `Name: ${payload.name}\nFirm: ${payload.firm}\nPath: ${payload.path}\nStatus: ${payload.datasetStatus}\nNDA Ref: ${payload.ndaRef || 'None'}\nNotes: ${payload.notes}`
     );
-    byId('intake-mailto-link').setAttribute('href', `mailto:reports@decktherm.io?subject=${subject}&body=${body}`);
+    byId('intake-mailto-link').setAttribute('href', `mailto:mulak1@gmail.com?subject=${subject}&body=${body}`);
     okBox.classList.remove('is-hidden');
   };
 
@@ -432,6 +459,7 @@ function initIntakeForm() {
   form.addEventListener('submit', (evt) => {
     evt.preventDefault();
     errBox.classList.add('is-hidden');
+    okBox.classList.add('is-hidden');
     const name = byId('intake-name').value.trim();
     const firm = byId('intake-firm').value.trim();
     const email = byId('intake-email').value.trim();

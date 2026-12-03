@@ -7,20 +7,21 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from decktherm.models import Point2D
+from PIL import Image
+from pypdfium2 import PdfiumError
+from rasterio.errors import RasterioError
+
+from decktherm.cli_validation import parse_xy_pair
+from decktherm.models import Point2D, WeatherFetchError
 from decktherm.stage1_engine import run_stage1
 from decktherm.stage2_engine import run_stage2
 
 
-def parse_xy_pair(raw: str) -> Point2D:
-    """Parse 'x,y' CLI coordinate pairs cleanly."""
-    parts = [p.strip() for p in raw.split(",")]
-    if len(parts) != 2:
-        raise argparse.ArgumentTypeError(f"Expected 'x,y' coordinate pair, got {raw!r}")
+def _parse_xy_arg(raw: str) -> Point2D:
     try:
-        return Point2D(x=float(parts[0]), y=float(parts[1]))
+        return parse_xy_pair(raw)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError(f"Invalid numeric coordinate pair {raw!r}") from exc
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,18 +40,18 @@ def build_parser() -> argparse.ArgumentParser:
     s1.add_argument("--lat", required=True, type=float, help="Site latitude (WGS84)")
     s1.add_argument("--lon", required=True, type=float, help="Site longitude (WGS84)")
     s1.add_argument("--survey-date", required=True, help="Survey date YYYY-MM-DD")
-    s1.add_argument("--cad-p1", required=True, type=parse_xy_pair, help="CAD control point 1 (x,y)")
-    s1.add_argument("--cad-p2", required=True, type=parse_xy_pair, help="CAD control point 2 (x,y)")
+    s1.add_argument("--cad-p1", required=True, type=_parse_xy_arg, help="CAD control point 1 (x,y)")
+    s1.add_argument("--cad-p2", required=True, type=_parse_xy_arg, help="CAD control point 2 (x,y)")
     s1.add_argument(
         "--img-p1",
         required=True,
-        type=parse_xy_pair,
+        type=_parse_xy_arg,
         help="Image pixel (u,v) or CRS point 1 matching --cad-p1",
     )
     s1.add_argument(
         "--img-p2",
         required=True,
-        type=parse_xy_pair,
+        type=_parse_xy_arg,
         help="Image pixel (u,v) or CRS point 2 matching --cad-p2",
     )
     s1.add_argument("--out-dir", required=True, type=Path, help="Output directory")
@@ -84,59 +85,71 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.command == "stage1":
-        if args.mode == "geotiff" and args.input is None:
-            parser.error("--input is required when --mode geotiff")
-        if args.mode == "b-lite" and (args.base_plan is None or args.pins_json is None):
-            parser.error("--base-plan and --pins-json are required when --mode b-lite")
+    try:
+        if args.command == "stage1":
+            if args.mode == "geotiff" and args.input is None:
+                parser.error("--input is required when --mode geotiff")
+            if args.mode == "b-lite" and (args.base_plan is None or args.pins_json is None):
+                parser.error("--base-plan and --pins-json are required when --mode b-lite")
 
-        manifest = run_stage1(
-            mode=args.mode,
-            lat=args.lat,
-            lon=args.lon,
-            survey_date=args.survey_date,
-            cad_p1=args.cad_p1,
-            cad_p2=args.cad_p2,
-            img_p1=args.img_p1,
-            img_p2=args.img_p2,
-            out_dir=args.out_dir,
-            input_tif=args.input,
-            base_plan=args.base_plan,
-            pins_json=args.pins_json,
-            img_coord_space=args.img_coord_space,
-            cad_units=args.cad_units,
-            offline_weather=args.offline_weather,
-            on_roof_json=args.on_roof_json,
-            survey_hour=args.survey_hour,
-            grid_spacing_ft=args.grid_spacing_ft,
-            roof_sqft_override=args.roof_sqft,
-            thermal_unit=args.thermal_unit,
-            strict_weather=args.strict_weather,
-        )
-        print(
-            f"[stage1] mode={manifest.mode} zones={len(manifest.suspect_zones)} "
-            f"pins={len(manifest.core_cut_pins)} station={manifest.weather.station_id} "
-            f"out={args.out_dir}"
-        )
-        return 0
+            manifest = run_stage1(
+                mode=args.mode,
+                lat=args.lat,
+                lon=args.lon,
+                survey_date=args.survey_date,
+                cad_p1=args.cad_p1,
+                cad_p2=args.cad_p2,
+                img_p1=args.img_p1,
+                img_p2=args.img_p2,
+                out_dir=args.out_dir,
+                input_tif=args.input,
+                base_plan=args.base_plan,
+                pins_json=args.pins_json,
+                img_coord_space=args.img_coord_space,
+                cad_units=args.cad_units,
+                offline_weather=args.offline_weather,
+                on_roof_json=args.on_roof_json,
+                survey_hour=args.survey_hour,
+                grid_spacing_ft=args.grid_spacing_ft,
+                roof_sqft_override=args.roof_sqft,
+                thermal_unit=args.thermal_unit,
+                strict_weather=args.strict_weather,
+            )
+            print(
+                f"[stage1] mode={manifest.mode} zones={len(manifest.suspect_zones)} "
+                f"pins={len(manifest.core_cut_pins)} station={manifest.weather.station_id} "
+                f"out={args.out_dir}"
+            )
+            return 0
 
-    if args.command == "stage2":
-        s2_manifest = run_stage2(
-            stage1_manifest_path=args.stage1_manifest,
-            ground_truth_path=args.ground_truth,
-            out_dir=args.out_dir,
-            ibc_threshold_pct=args.ibc_threshold,
-            ground_truth_format=args.ground_truth_format,
-            on_roof_json=args.on_roof_json,
-            tramex_wet_pct=args.tramex_wet_pct,
-        )
-        print(
-            f"[stage2] wet_sqft={s2_manifest.verified_wet_sqft:.1f} "
-            f"({s2_manifest.verified_wet_pct:.2f}%) "
-            f"exceeds_ibc={s2_manifest.exceeds_ibc_threshold} "
-            f"out={args.out_dir}"
-        )
-        return 0
+        if args.command == "stage2":
+            s2_manifest = run_stage2(
+                stage1_manifest_path=args.stage1_manifest,
+                ground_truth_path=args.ground_truth,
+                out_dir=args.out_dir,
+                ibc_threshold_pct=args.ibc_threshold,
+                ground_truth_format=args.ground_truth_format,
+                on_roof_json=args.on_roof_json,
+                tramex_wet_pct=args.tramex_wet_pct,
+            )
+            print(
+                f"[stage2] wet_sqft={s2_manifest.verified_wet_sqft:.1f} "
+                f"({s2_manifest.verified_wet_pct:.2f}%) "
+                f"exceeds_ibc={s2_manifest.exceeds_ibc_threshold} "
+                f"out={args.out_dir}"
+            )
+            return 0
+    except (
+        ValueError,
+        OSError,
+        WeatherFetchError,
+        RasterioError,
+        PdfiumError,
+        Image.DecompressionBombError,
+    ) as exc:
+        msg = str(exc).strip() or exc.__class__.__name__
+        print(f"Error: {msg}", file=sys.stderr)
+        return 1
 
     return 1
 

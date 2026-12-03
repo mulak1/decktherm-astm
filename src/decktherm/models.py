@@ -200,7 +200,7 @@ class WeatherSummary(BaseModel):
     """ASTM C1153 weather log with explicit Nearest Station Reference & editable fields."""
 
     source_label: str = "Nearest Station Reference"
-    fetch_status: Literal["LIVE_NWS_IEM", "OFFLINE_FIXTURE", "FALLBACK_OFFLINE"] = (
+    fetch_status: Literal["LIVE_NWS_IEM", "LIVE_IEM_CA", "OFFLINE_FIXTURE", "FALLBACK_OFFLINE"] = (
         "LIVE_NWS_IEM"
     )
     station_id: str
@@ -237,7 +237,7 @@ class Stage1Manifest(BaseModel):
     rendered_base_plan_path: str | None = None
     source_width_px: int
     source_height_px: int
-    total_roof_sqft: float
+    total_roof_sqft: float = Field(gt=0)
     roof_outline_img: list[Point2D]
     roof_outline_cad: list[Point2D]
     weather: WeatherSummary
@@ -258,6 +258,11 @@ class Stage1Manifest(BaseModel):
             if isinstance(v, str) and contains_wet_claim(v):
                 raise ComplianceError(
                     f"Stage-1 project_meta[{k!r}] cannot assert wet insulation."
+                )
+        for k, v in self.weather.on_roof_editable_fields.items():
+            if isinstance(v, str) and contains_wet_claim(v):
+                raise ComplianceError(
+                    f"Stage-1 weather.on_roof_editable_fields[{k!r}] cannot assert wet insulation."
                 )
         for z in self.suspect_zones:
             if contains_wet_claim(z.label) or contains_wet_claim(z.notes):
@@ -311,7 +316,7 @@ class Stage2Manifest(BaseModel):
     source_height_px: int
     roof_outline_img: list[Point2D]
     roof_outline_cad: list[Point2D]
-    total_roof_sqft: float
+    total_roof_sqft: float = Field(gt=0)
     suspect_total_sqft: float
     verified_wet_sqft: float
     verified_wet_pct: float

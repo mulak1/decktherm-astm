@@ -91,7 +91,11 @@ def _add_weather_tables(doc: Document, weather: WeatherSummary) -> None:
     precip = checks.get("precip_24h", {})
     wind = checks.get("wind_15mph", {})
     dew = checks.get("dew_point_spread", {})
-    dist_str = f"{weather.distance_m / 1609.344:.1f} mi ({weather.distance_m:.0f} m)" if weather.distance_m else "N/A"
+    dist_str = (
+        f"{weather.distance_m / 1609.344:.1f} mi ({weather.distance_m:.0f} m)"
+        if weather.distance_m is not None
+        else "N/A"
+    )
 
     station_rows = [
         ["Station Identifier & Name", f"{weather.station_id} — {weather.station_name}", weather.fetch_status],
@@ -238,11 +242,19 @@ def export_stage2_docx(
     tr.font.name = "Calibri"
     tr.font.color.rgb = SLATE_DARK
 
+    t_val = manifest.ibc_threshold_pct
+    if abs(t_val - round(t_val, 1)) < 1e-9:
+        thresh_label = f"{t_val:.1f}%"
+    elif abs(t_val - round(t_val, 2)) < 1e-9:
+        thresh_label = f"{t_val:.2f}%"
+    else:
+        thresh_label = f"{t_val:.4f}".rstrip("0").rstrip(".") + "%"
+
     ibc_rows = [
         ["Total Roof Area (sq ft)", f"{manifest.total_roof_sqft:,.1f}"],
         ["Verified Wet Area (sq ft)", f"{manifest.verified_wet_sqft:,.1f}"],
         ["Verified Wet Percentage of Roof", f"{manifest.verified_wet_pct:.2f}%"],
-        ["Configured IBC Recover Threshold", f"{manifest.ibc_threshold_pct:.1f}%"],
+        ["Configured IBC Recover Threshold", thresh_label],
         ["Exceeds IBC Recover Threshold?", "YES — EXCEEDS" if manifest.exceeds_ibc_threshold else "NO — WITHIN THRESHOLD"],
         ["Dry / False-Positive Cleared Area (sq ft)", f"{manifest.dry_sqft + manifest.false_positive_sqft_total:,.1f}"],
         ["Unresolved Suspect Area (sq ft)", f"{manifest.unresolved_suspect_sqft:,.1f}"],

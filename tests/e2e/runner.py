@@ -21,6 +21,7 @@ TIER_FILES = {
     "2": ["test_tier2_pipeline.py", "test_tier2_web_gtm.py"],
     "3": ["test_tier3_pairwise.py"],
     "4": ["test_tier4_scenarios.py"],
+    "5": ["test_tier5_adversarial.py"],
 }
 
 
@@ -47,7 +48,7 @@ def check_line_caps(max_lines: int = 499) -> list[tuple[str, int]]:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run DeckTherm ASTM opaque-box E2E suite.")
-    parser.add_argument("--tier", choices=["1", "2", "3", "4"], help="Run only one E2E tier.")
+    parser.add_argument("--tier", choices=["1", "2", "3", "4", "5"], help="Run only one E2E tier.")
     parser.add_argument("--collect-only", action="store_true", help="Collect tests without running.")
     args, passthrough = parser.parse_known_args(argv)
 

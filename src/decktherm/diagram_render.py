@@ -79,8 +79,10 @@ def _build_legend_items(
         ((15, 23, 42, 255), "ROOF_OUTLINE"),
         ((217, 119, 6, 255), "IR_SUSPECT (Unverified)" if is_stage1 else "IR_SUSPECT (Unverified / Cleared)"),
     ]
-    if not is_stage1 and verified_wet_zones:
+    if not is_stage1 and any(not wz.mixed_pins for wz in verified_wet_zones):
         items.append(((185, 28, 28, 255), "IR_VERIFIED_WET (Stage 2)"))
+    if not is_stage1 and any(wz.mixed_pins for wz in verified_wet_zones):
+        items.append(((147, 51, 234, 255), "IR_PARTIAL_MIXED_REVIEW"))
     items.extend([
         ((22, 163, 74, 255), "DRY_CONTROL"),
         ((6, 182, 212, 255), "CORE_CUT_PINS"),
@@ -170,19 +172,29 @@ def render_survey_diagram(
             min_y = min(p[1] for p in pts)
             draw.text((min_x + 8, min_y + 6), lbl, fill=(146, 64, 14, 255), font=font_sm)
 
-    # Stage-2 verified wet polygons (solid crimson)
+    # Stage-2 verified wet (solid crimson) vs partial mixed-pin zones (dashed purple)
     for wz in verified_wet_zones:
         pts = [to_px(p) for p in wz.polygon_img]
         if len(pts) >= 3:
-            draw.polygon(pts, fill=(220, 38, 38, 95), outline=(185, 28, 28, 255), width=4)
             min_x = min(p[0] for p in pts)
             min_y = min(p[1] for p in pts)
-            draw.text(
-                (min_x + 8, min_y + 6),
-                f"{wz.zone_id}: VERIFIED WET",
-                fill=(127, 29, 29, 255),
-                font=font_lbl,
-            )
+            if wz.mixed_pins:
+                draw.polygon(pts, fill=(168, 85, 247, 75))
+                _draw_dashed_polygon(draw, pts, color=(147, 51, 234, 255), width=4)
+                draw.text(
+                    (min_x + 8, min_y + 6),
+                    f"{wz.zone_id}: PARTIAL WET ({wz.verified_wet_sqft:.0f}/{wz.area_sqft:.0f} SF - SUBDIVIDE)",
+                    fill=(88, 28, 135, 255),
+                    font=font_lbl,
+                )
+            else:
+                draw.polygon(pts, fill=(220, 38, 38, 95), outline=(185, 28, 28, 255), width=4)
+                draw.text(
+                    (min_x + 8, min_y + 6),
+                    f"{wz.zone_id}: VERIFIED WET",
+                    fill=(127, 29, 29, 255),
+                    font=font_lbl,
+                )
 
     # Core-cut & reference pins
     res_map = {r.pin_id: r for r in pin_resolutions}
@@ -213,10 +225,11 @@ def render_survey_diagram(
     legend_items = _build_legend_items(is_stage1=is_stage1, verified_wet_zones=verified_wet_zones)
     lx = 32
     ly = footer_y + 20
+    step_x = 232 if len(legend_items) >= 6 else 245
     for color, text in legend_items:
         draw.rectangle([lx, ly, lx + 16, ly + 16], fill=color)
         draw.text((lx + 24, ly), text, fill=(30, 41, 59, 255), font=font_sm)
-        lx += 245
+        lx += step_x
 
     # Accurate CAD Scale bar
     ft_per_img_px = max(tf.scale * cad_units_to_feet(tf.cad_units), 1e-6)

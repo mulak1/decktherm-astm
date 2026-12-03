@@ -186,19 +186,20 @@ def write_pins_json(
     for idx, (zone_id, x, y, delta_c, zone_type) in enumerate(specs):
         ir_path = img_dir / f"{zone_id.lower()}_ir.png"
         rgb_path = img_dir / f"{zone_id.lower()}_rgb.png"
+        rel_dir = img_dir.relative_to(path.parent) if img_dir.is_relative_to(path.parent) else img_dir
         if mode == "missing_photo" and idx == 0:
-            ir_ref = str(img_dir / "missing_flir_photo.png")
+            ir_ref = str(rel_dir / "missing_flir_photo.png")
             write_rgb_png(rgb_path, 32, 32)
         else:
             write_rgb_png(ir_path, 32, 32, bg=(180, 50, 20) if delta_c > 2 else (30, 60, 120))
             write_rgb_png(rgb_path, 32, 32, bg=(120, 125, 130))
-            ir_ref = str(ir_path)
+            ir_ref = str(rel_dir / ir_path.name)
         entry = {
             "zone_id": zone_id,
             "u": x,
             "v": y,
             "ir_image_path": ir_ref,
-            "rgb_image_path": str(rgb_path),
+            "rgb_image_path": str(rel_dir / rgb_path.name),
             "delta_t_c": delta_c,
             "approx_sqft": 1800.0 if zone_type == "suspect" else 400.0,
         }
