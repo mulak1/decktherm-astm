@@ -1,0 +1,29 @@
+{
+  "nws_points": {
+    "properties": {
+      "timeZone": "America/Chicago"
+    }
+  },
+  "nws_stations": {
+    "features": [
+      {
+        "properties": {
+          "stationIdentifier": "KMDW",
+          "name": "Chicago, Chicago Midway Airport",
+          "provider": "ASOS-HFM",
+          "distance": {
+            "unitCode": "wmoUnit:m",
+            "value": 15409.8
+          }
+        },
+        "geometry": {
+          "coordinates": [
+            -87.7522,
+            41.7868
+          ]
+        }
+      }
+    ]
+  },
+  "iem_csv": "station,valid,tmpf,dwpf,relh,drct,sknt,gust,p01i,skyc1,skyc2,skyc3,skyc4,vsby,metar\nMDW,2025-10-15 14:53,58.00,44.00,59.7,180.0,8.00,M,0.00,CLR,M,M,M,10.0,KMDW 151453Z 18008KT 10SM CLR\nMDW,2025-10-15 17:53,64.00,45.00,50.0,190.0,9.00,M,0.00,FEW,M,M,M,10.0,KMDW 151753Z 19009KT 10SM FEW250\nMDW,2025-10-15 20:53,66.00,46.00,48.5,190.0,8.00,M,0.00,CLR,M,M,M,10.0,KMDW 152053Z 19008KT 10SM CLR\nMDW,2025-10-16 00:53,59.00,46.00,62.0,170.0,6.00,M,0.00,CLR,M,M,M,10.0,KMDW 160053Z 17006KT 10SM CLR\nMDW,2025-10-16 02:53,56.00,45.00,66.5,160.0,5.00,M,0.00,CLR,M,M,M,10.0,KMDW 160253Z 16005KT 10SM CLR"
+}

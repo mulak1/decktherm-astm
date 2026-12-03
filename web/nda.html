@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1-Click Standard Mutual NDA | DeckTherm ASTM</title>
+  <meta name="description" content="Execute a 1-Click Standard Mutual Non-Disclosure Agreement with SHA-256 verification receipt, Zero-AI-Training covenant, and 7-Day Auto-Purge terms.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/nda.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect x="2" y="2" width="22" height="22" rx="3" fill="#111518"></rect>
+          <polygon points="6,6 20,6 20,16 16,16 16,20 6,20" fill="none" stroke="#F59E0B" stroke-width="1.8"></polygon>
+          <circle cx="11" cy="12" r="2.3" fill="#2DD4BF"></circle>
+        </svg>
+        <span>DeckTherm ASTM</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="/#deliverable-preview">Deliverable Preview</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/nda" aria-current="page">Mutual NDA</a>
+        <a class="nav-cta" href="/#intake">Free 1st Roof</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap page-section">
+    <div class="section-head no-print">
+      <h1>1-Click Standard Mutual Non-Disclosure Agreement</h1>
+      <p class="hero-lead">Generate a timestamped SHA-256 execution receipt and downloadable Mutual NDA covering your firm and DeckTherm ASTM prior to sharing closed or anonymized roof datasets.</p>
+    </div>
+
+    <div class="trust-pills no-print">
+      <span class="pill pill-ok">Mutual Confidentiality</span>
+      <span class="pill pill-ok">Zero AI Training Covenant</span>
+      <span class="pill pill-ok">7-Day Auto-Purge</span>
+      <span class="pill pill-warn">Non-ITAR Commercial Roofs Only</span>
+    </div>
+
+    <article id="nda-printable-doc" class="nda-doc">
+      <h2>Standard Mutual Non-Disclosure Agreement (Commercial Roof Thermography)</h2>
+      <p><strong>Parties:</strong> This Mutual Non-Disclosure Agreement ("Agreement") is entered into as of the execution timestamp below by and between the Disclosing Firm identified in the execution block ("Client Firm") and DeckTherm ASTM ("Service Provider").</p>
+      <p><strong>1. Confidential Information:</strong> Includes 16-bit radiometric GeoTIFFs, handheld FLIR/RGB roof photos, CAD base plans, .DXF files, Tramex impedance logs, core-cut notes, and resulting ASTM C1153 reports disclosed for evaluation or production conversion.</p>
+      <p><strong>2. Mutual Non-Use &amp; Zero-AI-Training:</strong> Neither party shall use the other party's Confidential Information for any purpose outside evaluating or delivering requested roof thermography conversions. Service Provider explicitly covenants that Client Firm imagery and CAD files will never be used to train, fine-tune, or benchmark AI or machine learning models.</p>
+      <p><strong>3. 7-Day Auto-Purge &amp; Deletion:</strong> Service Provider shall automatically and permanently purge all uploaded source files, intermediate tiles, and deliverable copies within seven (7) calendar days of delivery, or immediately upon written request.</p>
+      <p><strong>4. Exclusions &amp; ITAR Prohibition:</strong> Obligations exclude information publicly available without breach, independently developed, or already known. Client Firm warrants that submitted commercial/industrial roof datasets are non-PII (100-250 ft AGL night/dusk imagery) and contain zero ITAR, EAR, military, or defense-restricted facility data.</p>
+      <p><strong>5. Term &amp; Electronic Execution:</strong> Confidentiality obligations survive for two (2) years from disclosure. Client-side SHA-256 timestamped execution constitutes valid mutual electronic acceptance for pilot evaluation and production roof orders.</p>
+    </article>
+
+    <form id="nda-form" class="surface-card no-print" novalidate>
+      <h2>Execute Mutual NDA</h2>
+      <div class="form-grid">
+        <div class="field-stack">
+          <label for="nda-firm">Disclosing Firm / Practice Name</label>
+          <input type="text" id="nda-firm" required minlength="2" placeholder="e.g., Northstar Roof Diagnostics LLC">
+        </div>
+        <div class="field-stack">
+          <label for="nda-name">Authorized Signatory Name</label>
+          <input type="text" id="nda-name" required minlength="2" placeholder="e.g., Morgan Patel, RRC">
+        </div>
+        <div class="field-stack">
+          <label for="nda-email">Work Email</label>
+          <input type="email" id="nda-email" required placeholder="morgan@northstarroof.com">
+        </div>
+        <div class="field-stack">
+          <label for="nda-dataset-scope">Dataset Scope</label>
+          <select id="nda-dataset-scope">
+            <option value="closed-non-nda">Closed / Non-NDA Past Roof</option>
+            <option value="anonymized">Anonymized / Redacted Roof</option>
+            <option value="test-flight">Synthetic / Training Test Flight</option>
+          </select>
+        </div>
+        <div class="field-stack field-full">
+          <label class="checkbox-row" for="nda-itar-attest">
+            <input type="checkbox" id="nda-itar-attest" required>
+            <span>I confirm I am authorized to execute this Mutual NDA and that submitted datasets contain commercial/industrial flat-roof IR imagery only (not ITAR, EAR, or defense facilities) with zero consumer PII.</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="nda-error" class="alert-box pill-wet is-hidden" role="alert" aria-live="assertive"></div>
+
+      <div class="action-row">
+        <button type="submit" class="btn btn-primary" id="nda-execute-btn">Execute 1-Click Mutual NDA</button>
+      </div>
+    </form>
+
+    <section id="nda-receipt-panel" class="nda-doc is-hidden" aria-live="polite">
+      <div class="action-row">
+        <h2>Executed Mutual NDA Receipt</h2>
+        <span class="pill pill-ok">Active &amp; Stored Locally</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <tbody>
+            <tr>
+              <th>Reference ID</th>
+              <td><code id="nda-ref-id"></code></td>
+            </tr>
+            <tr>
+              <th>Executed Timestamp (UTC)</th>
+              <td id="nda-timestamp" class="tabular"></td>
+            </tr>
+            <tr>
+              <th>Parties &amp; Scope</th>
+              <td id="nda-party-summary"></td>
+            </tr>
+            <tr>
+              <th>SHA-256 Digest</th>
+              <td><code id="nda-sha256"></code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="action-row no-print">
+        <button type="button" class="btn btn-primary" id="nda-download-txt-btn">Download Executed NDA (.txt)</button>
+        <button type="button" class="btn btn-secondary" id="nda-print-btn">Print / Save PDF</button>
+        <button type="button" class="btn btn-secondary" id="nda-reset-btn">Reset &amp; Issue New Receipt</button>
+        <a class="btn btn-dark" href="/#intake">Proceed to Free 1st-Roof Intake →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="field-stack">
+        <strong>DeckTherm ASTM</strong>
+        <p class="muted-copy">Client-side SHA-256 Mutual NDA verification with zero server data retention prior to project intake.</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/privacy">Zero-AI-Training Privacy</a></li>
+        <li><a href="/nda">1-Click Mutual NDA</a></li>
+        <li><a href="/#pricing">Pricing</a></li>
+        <li><a href="/#intake">Free 1st Roof</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

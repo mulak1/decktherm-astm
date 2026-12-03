@@ -1,0 +1,63 @@
+{
+  "nws_points": {
+    "properties": {
+      "timeZone": "America/Los_Angeles"
+    }
+  },
+  "nws_stations": {
+    "features": [
+      {
+        "properties": {
+          "stationIdentifier": "SFOC1",
+          "name": "San Francisco Hydro Gauge",
+          "provider": "HADS",
+          "distance": {
+            "unitCode": "wmoUnit:m",
+            "value": 1531.86
+          }
+        },
+        "geometry": {
+          "coordinates": [
+            -122.41,
+            37.78
+          ]
+        }
+      },
+      {
+        "properties": {
+          "stationIdentifier": "D3169",
+          "name": "Citizen Weather Station",
+          "provider": "APRSWXNET",
+          "distance": {
+            "unitCode": "wmoUnit:m",
+            "value": 4200.0
+          }
+        },
+        "geometry": {
+          "coordinates": [
+            -122.42,
+            37.76
+          ]
+        }
+      },
+      {
+        "properties": {
+          "stationIdentifier": "KSFO",
+          "name": "San Francisco International Airport",
+          "provider": "ASOS-HFM",
+          "distance": {
+            "unitCode": "wmoUnit:m",
+            "value": 17445.91
+          }
+        },
+        "geometry": {
+          "coordinates": [
+            -122.375,
+            37.6188
+          ]
+        }
+      }
+    ]
+  },
+  "iem_csv": "station,valid,tmpf,dwpf,relh,drct,sknt,gust,p01i,skyc1,skyc2,skyc3,skyc4,vsby,metar\nSFO,2025-11-13 18:56,60.00,56.00,86.5,220.0,14.00,20.00,T,FEW,SCT,OVC,M,8.0,KSFO 131856Z 22014G20KT FEW012 SCT020 OVC026\nSFO,2025-11-13 21:56,59.00,57.00,93.0,230.0,16.00,26.00,0.12,BKN,OVC,M,M,5.0,KSFO 132156Z 23016G26KT +RA BKN010 OVC018\nSFO,2025-11-14 02:56,56.00,55.00,96.5,240.0,15.00,22.00,0.06,OVC,M,M,M,6.0,KSFO 140256Z 24015G22KT RA OVC012\nSFO,2025-11-14 04:56,55.00,54.00,96.5,230.0,14.00,M,0.00,BKN,M,M,M,9.0,KSFO 140456Z 23014KT BKN015"
+}

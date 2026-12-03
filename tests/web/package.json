@@ -1,0 +1,11 @@
+{
+  "name": "decktherm-web-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node verify_web.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.64.0"
+  }
+}

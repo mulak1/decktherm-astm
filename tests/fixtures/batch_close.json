@@ -1,0 +1,16 @@
+{
+  "pins": [
+    {
+      "pin_id": "CC-01",
+      "zone_id": "S-01",
+      "classification": "Wet",
+      "notes": "Core photo #1 wet"
+    },
+    {
+      "pin_id": "CC-06",
+      "zone_id": "S-02",
+      "classification": "Wet",
+      "notes": "Core photo #2 wet"
+    }
+  ]
+}

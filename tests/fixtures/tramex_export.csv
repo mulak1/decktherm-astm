@@ -1,0 +1,4 @@
+Point_ID,Zone_ID,Moisture_Pct,Status,Notes
+CC-01,S-01,84.5,Wet,Saturated polyiso core confirmed
+CC-06,S-02,22.0,False Positive (Ponding),Standing water in low bay
+DC-01,DC-01,14.2,Dry,Dry baseline verified

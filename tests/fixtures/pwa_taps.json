@@ -1,0 +1,28 @@
+{
+  "source": "pwa_offline_field_app",
+  "taps": [
+    {
+      "pin_id": "CC-01",
+      "zone_id": "S-01",
+      "classification": "Wet",
+      "tramex_pct": 88.0,
+      "timestamp": "2025-10-16T14:12:00Z",
+      "notes": "Wet core cut"
+    },
+    {
+      "pin_id": "CC-06",
+      "zone_id": "S-02",
+      "classification": "False Positive (HVAC)",
+      "tramex_pct": 18.0,
+      "timestamp": "2025-10-16T14:25:00Z",
+      "notes": "RTU exhaust plume"
+    },
+    {
+      "pin_id": "DC-01",
+      "zone_id": "DC-01",
+      "classification": "Dry",
+      "tramex_pct": 12.0,
+      "timestamp": "2025-10-16T14:30:00Z"
+    }
+  ]
+}

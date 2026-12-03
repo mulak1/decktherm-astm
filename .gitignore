@@ -1,0 +1,46 @@
+# Python & uv environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node & deploy tooling
+node_modules/
+.vercel/
+
+# Environment & secrets
+.env
+.env.*
+.env*.local
+!.env.example
+
+# Generated pipeline outputs & large client GeoTIFF inputs
+outputs/
+*.tif
+*.tiff
+!tests/fixtures/*.tif
+!tests/fixtures/*.tiff
+
+# Prospecting PII & outreach send logs (local only)
+gtm/prospects_*.json
+gtm/prospects_*.csv
+gtm/outreach_send_log*.json
+
+# Logs, local DBs, OS & editor artifacts
+*.log
+*.db
+*.sqlite
+*.sqlite*
+.DS_Store
+*.swp
+*.swo

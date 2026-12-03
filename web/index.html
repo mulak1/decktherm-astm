@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeckTherm ASTM | 2-Point Aligned .DXF and Editable .DOCX for Roof Thermographers</title>
+  <meta name="description" content="Convert night commercial flat-roof thermal GeoTIFFs or roof PDFs and core notes into 2-point aligned CAD .DXF, editable ASTM C1153 .DOCX Appendix B, and NOAA station logs in 24 hours.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/preview.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav-bar">
+      <a class="brand-link" href="/">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect x="2" y="2" width="22" height="22" rx="3" fill="#111518"></rect>
+          <polygon points="6,6 20,6 20,16 16,16 16,20 6,20" fill="none" stroke="#F59E0B" stroke-width="1.8"></polygon>
+          <circle cx="11" cy="12" r="2.3" fill="#2DD4BF"></circle>
+        </svg>
+        <span>DeckTherm ASTM</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#deliverable-preview">Deliverable Preview</a>
+        <a href="#pricing">Pricing</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/nda">Mutual NDA</a>
+        <a class="nav-cta" href="#intake">Free 1st Roof</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="wrap hero-section">
+      <p class="hero-scope-line">ASTM C1153 CAD and Word production for commercial roof thermographers and IIBEC consultants</p>
+      <h1>Turn night thermal orthos into aligned .DXF and editable .DOCX in 24 hours.</h1>
+      <p class="hero-lead">Send a pre-stitched 16-bit radiometric GeoTIFF (DJI Terra, PIX4Dmatic, WebODM, DroneDeploy) or a roof PDF with pinned FLIR photos. Receive a 2-point base-plan aligned CAD .DXF, editable Word Appendix B tables, and NOAA station weather log.</p>
+      <div class="action-row">
+        <a class="btn btn-primary" href="#deliverable-preview">Inspect Live Deliverable ↓</a>
+        <a class="btn btn-secondary" href="#intake">Send 1 Free Test Roof</a>
+      </div>
+
+      <aside class="trust-strip" aria-label="Confidentiality and non-PII safeguards">
+        <div class="trust-pills">
+          <span class="pill">100-250 ft AGL Night IR: Zero Consumer PII</span>
+          <a class="pill" href="/privacy">Zero AI Training + 7-Day Auto-Purge</a>
+          <a class="pill" href="/nda">1-Click Standard Mutual NDA</a>
+        </div>
+        <p class="muted-copy">Test safely with an already-closed, non-NDA, or anonymized/redacted past roof dataset (client name and street address stripped) or test flight. ITAR and defense facilities are excluded.</p>
+      </aside>
+    </section>
+
+    <section class="wrap page-section">
+      <div class="section-head">
+        <h2>Interactive ASTM C1153 Deliverable Preview</h2>
+        <p class="muted-copy">Inspect a 64,200 sq ft L-notched TPO roof dataset across Stage 1 (pre-verification suspect anomalies) and Stage 2 (core-cut and Tramex ground-truth confirmation).</p>
+      </div>
+
+      <div id="deliverable-preview" class="studio-shell" data-ui>
+        <div class="studio-toolbar">
+          <div class="stage-switch" role="group" aria-label="ASTM C1153 verification stage">
+            <button type="button" class="stage-btn" id="btn-stage1" data-stage="stage1" aria-pressed="true">Stage 1: Field Verification Plan</button>
+            <button type="button" class="stage-btn" id="btn-stage2" data-stage="stage2" aria-pressed="false">Stage 2: Ground-Truth Verified</button>
+          </div>
+          <div class="layer-controls" role="group" aria-label="DXF layer toggles">
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-suspect" checked>
+              <span>IR_SUSPECT</span>
+            </label>
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-wet" disabled>
+              <span id="layer-wet-label">IR_VERIFIED_WET (Stage 2)</span>
+            </label>
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-pins" checked>
+              <span>CORE_CUT_PINS</span>
+            </label>
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-dry" checked>
+              <span>DRY_CONTROL</span>
+            </label>
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-align" checked>
+              <span>2-Pt (0,0) CAD Align</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <div class="cad-frame">
+            <div class="cad-caption">
+              <span id="cad-project-label" class="tabular">Midwest Distribution Center, Bldg B (64,200 sq ft)</span>
+              <span id="cad-transform-readout" class="tabular">Origin (0,0) ft | Scale 0.2102 ft/px | Rot -1.84 deg | RMS 0.18 ft</span>
+            </div>
+            <svg id="roof-floorplan-svg" class="cad-svg" viewBox="0 0 920 640" role="img" aria-label="2-point rubber-sheet aligned roof CAD floorplan"></svg>
+            <div id="cad-legend" class="trust-pills" aria-label="Map layer legend"></div>
+          </div>
+
+          <div class="inspector-col">
+            <div class="inspector-card">
+              <div>
+                <span id="stage-status-pill" class="pill pill-warn">Unverified Suspect Thermal Anomalies</span>
+              </div>
+              <div class="metric-row">
+                <div class="metric-cell">
+                  <span class="metric-label">Total Roof Area</span>
+                  <span id="metric-total-sqft" class="metric-value tabular">64,200 sq ft</span>
+                </div>
+                <div class="metric-cell">
+                  <span id="metric-second-label" class="metric-label">Unverified Suspect Area</span>
+                  <span id="metric-second-value" class="metric-value tabular">13,860 sq ft</span>
+                </div>
+                <div class="metric-cell">
+                  <span id="metric-third-label" class="metric-label">Suspect Roof Share</span>
+                  <span id="metric-third-value" class="metric-value tabular">21.59%</span>
+                </div>
+              </div>
+              <div id="ibc-threshold-panel" class="field-stack">
+                <label for="ibc-threshold-input">IBC Moisture Threshold (% of Roof)</label>
+                <input type="number" id="ibc-threshold-input" min="1" max="100" step="0.01" value="25.0">
+                <span id="ibc-verdict-badge" class="pill pill-warn">Pending physical core-cut or Tramex verification</span>
+              </div>
+            </div>
+
+            <div class="inspector-card">
+              <div class="action-row">
+                <h3>Pin &amp; Zone Inspector</h3>
+                <span id="pin-count-chip" class="pill count-chip tabular">9 of 9 pins</span>
+              </div>
+              <div id="pin-selector-row" class="pin-btn-row" role="group" aria-label="Select core-cut or control pin"></div>
+              <div class="field-stack">
+                <strong id="pin-detail-title">C-01 (Zone S-01: West Loading Apron)</strong>
+                <span id="pin-detail-coords" class="muted-copy tabular">CAD (54.0, 158.0) ft | Delta-T +8.4 deg F</span>
+                <span id="pin-detail-tramex" class="muted-copy tabular">Target: Tramex impedance + core verification</span>
+                <p id="pin-detail-note" class="muted-copy">Select Stage 2 to inspect and re-classify field verification outcomes.</p>
+              </div>
+              <div id="stage2-reclass-group" class="field-stack is-hidden">
+                <label for="pin-class-select">Stage-2 Ground-Truth Classification</label>
+                <select id="pin-class-select">
+                  <option value="Wet">Wet</option>
+                  <option value="Dry">Dry</option>
+                  <option value="False Positive: Ponding">False Positive: Ponding</option>
+                  <option value="False Positive: Thermal Bridge">False Positive: Thermal Bridge</option>
+                  <option value="False Positive: Ballast">False Positive: Ballast</option>
+                  <option value="False Positive: HVAC">False Positive: HVAC</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-bar" role="tablist" aria-label="Deliverable appendix previews">
+          <button type="button" class="tab-btn" id="tab-docx" role="tab" aria-selected="true" aria-controls="panel-docx">Editable .DOCX Appendix B</button>
+          <button type="button" class="tab-btn" id="tab-weather" role="tab" aria-selected="false" aria-controls="panel-weather">NOAA / ASOS Weather Log</button>
+          <button type="button" class="tab-btn" id="tab-dxf" role="tab" aria-selected="false" aria-controls="panel-dxf">2-Point Alignment &amp; .DXF Manifest</button>
+        </div>
+
+        <div id="panel-docx" class="tab-panel" role="tabpanel" aria-labelledby="tab-docx">
+          <div class="action-row">
+            <h3 id="docx-heading">Appendix B: ASTM C1153 Stage-1 Field Verification Draft</h3>
+            <span id="docx-scope-badge" class="pill pill-warn">Scope: Unverified Suspect Thermal Anomalies</span>
+          </div>
+          <div class="field-stack">
+            <label for="docx-narrative-input">Editable Appendix B Narrative (updates corporate Word preview live)</label>
+            <textarea id="docx-narrative-input" rows="3"></textarea>
+            <p id="docx-narrative-rendered" class="muted-copy"></p>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="docx-summary-table">
+              <thead>
+                <tr>
+                  <th>Zone ID</th>
+                  <th>Roof Area</th>
+                  <th>Sq Ft</th>
+                  <th>Delta-T</th>
+                  <th>Stage Classification</th>
+                </tr>
+              </thead>
+              <tbody id="docx-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-weather" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-weather">
+          <h3>NOAA / NWS + IEM ASOS Log vs. On-Roof Measurements</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Nearest Station Reference (KORD, 9.2 mi)</th>
+                  <th>Editable On-Roof Field Entry</th>
+                  <th>ASTM C1153 Check</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Wind Speed</td>
+                  <td class="tabular">8.1 mph (7.0 kt)</td>
+                  <td><input type="number" id="onroof-wind" value="7.5" step="0.1" min="0" max="40" aria-label="On-roof wind speed mph"></td>
+                  <td><span id="check-wind" class="pill pill-ok">PASS (&lt; 15 mph)</span></td>
+                </tr>
+                <tr>
+                  <td>Ambient / Dew Point</td>
+                  <td class="tabular">54.0 F ambient / 41.0 F dew point (+13.0 F spread)</td>
+                  <td><input type="number" id="onroof-ambient" value="53.2" step="0.1" aria-label="On-roof ambient temp F"></td>
+                  <td><span id="check-dew" class="pill pill-ok">PASS (Above Dew Point)</span></td>
+                </tr>
+                <tr>
+                  <td>24-Hr Prior Precipitation</td>
+                  <td class="tabular">0.00 in (ASOS dry window)</td>
+                  <td><input type="text" id="onroof-surface" value="Dry surface, zero standing dew or frost" aria-label="On-roof surface dryness"></td>
+                  <td><span class="pill pill-ok">PASS (0.00 in)</span></td>
+                </tr>
+                <tr>
+                  <td>Daytime Solar &amp; Sunset Window</td>
+                  <td class="tabular">8.4 hrs solar gain (FEW045); 2h 06m post-sunset</td>
+                  <td><input type="text" id="onroof-note" value="Slight RTU-3 reflection; dry at 20:15 CDT" aria-label="On-roof operator weather note"></td>
+                  <td><span class="pill pill-ok">PASS (Post-Sunset)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="panel-dxf" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-dxf">
+          <h3>2-Point Rubber-Sheet Similarity Alignment to (0,0) Building CAD</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Control Point</th>
+                  <th>Thermal Ortho Pixel (u, v)</th>
+                  <th>Building CAD Target (x, y ft)</th>
+                  <th>Residual</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>P1: NW Parapet Corner</td>
+                  <td class="tabular"><code>(84, 62)</code></td>
+                  <td class="tabular"><code>(0.0, 220.0)</code></td>
+                  <td class="tabular">0.18 ft RMS</td>
+                </tr>
+                <tr>
+                  <td>P2: SE Bay Notch Corner</td>
+                  <td class="tabular"><code>(1341, 1084)</code></td>
+                  <td class="tabular"><code>(270.0, 0.0)</code></td>
+                  <td class="tabular">Scale 0.2102 ft/px | Rot -1.84 deg</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>.DXF Layer Name</th>
+                  <th>Layer Purpose</th>
+                  <th>Status in Active Stage</th>
+                </tr>
+              </thead>
+              <tbody id="dxf-manifest-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow" class="section-band page-section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Three-Stage Production Workflow</h2>
+          <p class="muted-copy">Engineered to slot directly into independent thermographer and IIBEC consulting firm deliverables without changing your camera or CAD software.</p>
+        </div>
+        <ol class="workflow-list">
+          <li class="surface-card">
+            <h3>Step 1: Ingest GeoTIFF or Roof PDF</h3>
+            <p class="muted-copy">Upload a pre-stitched 16-bit radiometric GeoTIFF (DJI Terra, PIX4Dmatic, WebODM, DroneDeploy) or a roof PDF plus pinned handheld FLIR/RGB photos and two CAD corner marks.</p>
+          </li>
+          <li class="surface-card">
+            <h3>Step 2: Stage-1 Plan &amp; Ground Truth</h3>
+            <p class="muted-copy">Receive Stage-1 suspect polygons, Tramex grid targets, and NOAA Nearest Station Reference weather logs. Send back your Tramex CSV or Sharpie core-cut notes to verify each zone.</p>
+          </li>
+          <li class="surface-card">
+            <h3>Step 3: Drop .DXF &amp; .DOCX Into Report</h3>
+            <p class="muted-copy">Paste our 2-point rubber-sheet aligned .DXF layers onto your (0,0) building base plan, drop the editable .DOCX tables into Appendix B, and deliver the branded client PDF.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="pricing" class="wrap page-section">
+      <div class="section-head">
+        <h2>Transparent Per-Roof Pricing</h2>
+        <p class="muted-copy">Every order includes a project-coded invoice receipt for clean 100% client pass-through billing.</p>
+      </div>
+      <div class="pricing-grid">
+        <article class="surface-card-muted">
+          <h3>Pay-As-You-Go Roof</h3>
+          <p class="price-figure tabular">$99 / roof</p>
+          <p class="muted-copy">Commercial decks up to 100,000 sq ft. Includes Stage-1 field plan, Stage-2 ground-truth lock, aligned .DXF, editable .DOCX Appendix B, and branded PDF.</p>
+          <a class="btn btn-secondary" href="#intake">Start With 1 Free Test Roof</a>
+        </article>
+        <article class="surface-card-muted">
+          <h3>Large Commercial Deck</h3>
+          <p class="price-figure tabular">$149 / roof</p>
+          <p class="muted-copy">Decks over 100,000 sq ft or multi-section campuses with multiple base-plan CAD sheets and expanded core-cut resolution tables.</p>
+          <a class="btn btn-secondary" href="#intake">Test With Free 1st Roof</a>
+        </article>
+        <article class="surface-card-muted">
+          <h3>10-Roof Rollover Credit Pack</h3>
+          <p class="price-figure tabular">$790 / yr</p>
+          <p class="muted-copy">$79 per roof equivalent. Credits roll over for 12 full months so seasonal winter survey lulls never waste unused capacity.</p>
+          <a class="btn btn-primary" href="#intake">Claim Free 24-Hr Pilot Roof</a>
+        </article>
+      </div>
+    </section>
+
+    <section id="intake" class="section-band page-section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Send 1 Free Past Roof Dataset (24-Hour Turnaround)</h2>
+          <p class="muted-copy">Invite us to run one already-closed, non-NDA, or anonymized/redacted past roof dataset (client name and street address stripped) or test flight. We return your 2-point aligned .DXF, editable .DOCX Appendix B, and NOAA station log within 24 hours free.</p>
+        </div>
+
+        <form id="intake-form" class="surface-card" novalidate>
+          <div class="form-grid">
+            <div class="field-stack">
+              <label for="intake-name">Your Name</label>
+              <input type="text" id="intake-name" name="name" required placeholder="e.g., Jordan Vance, ITC Level II">
+            </div>
+            <div class="field-stack">
+              <label for="intake-firm">Firm or Practice Name</label>
+              <input type="text" id="intake-firm" name="firm" required placeholder="e.g., Prairie Envelope Consulting">
+            </div>
+            <div class="field-stack">
+              <label for="intake-email">Work Email</label>
+              <input type="email" id="intake-email" name="email" required placeholder="name@firm.com">
+            </div>
+            <div class="field-stack">
+              <label for="intake-path">Dataset Ingestion Path</label>
+              <select id="intake-path" name="path">
+                <option value="geotiff">Path (a): 16-bit GeoTIFF</option>
+                <option value="b-lite">Path (b-lite): Roof PDF + FLIR</option>
+              </select>
+            </div>
+            <div class="field-stack">
+              <label for="intake-dataset-status">Confidentiality &amp; Redaction Status</label>
+              <select id="intake-dataset-status" name="dataset_status">
+                <option value="closed-non-nda">Closed / Non-NDA Past Roof</option>
+                <option value="anonymized">Anonymized / Redacted Roof</option>
+                <option value="test-flight">Internal Test Flight / Training</option>
+              </select>
+            </div>
+            <div class="field-stack">
+              <label for="intake-nda-ref">Mutual NDA Reference (Optional)</label>
+              <input type="text" id="intake-nda-ref" name="nda_ref" placeholder="Execute 1-Click NDA first or leave blank">
+            </div>
+            <div class="field-stack field-full">
+              <label for="intake-notes">Dataset Link or Roof Notes (GeoTIFF link, CAD corner notes, Tramex CSV availability)</label>
+              <textarea id="intake-notes" name="notes" placeholder="Paste SharePoint/Drive/Dropbox link or describe roof size and survey date. Do not include ITAR/defense facilities."></textarea>
+            </div>
+            <div class="field-stack field-full">
+              <label class="checkbox-row" for="intake-attest">
+                <input type="checkbox" id="intake-attest" required>
+                <span>I confirm this dataset is commercial/non-ITAR, contains no defense/military facility imagery, and is closed, non-NDA, or anonymized.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button type="submit" class="btn btn-primary" id="intake-submit-btn">Send Free 1st-Roof Request</button>
+            <a class="btn btn-secondary" href="/nda">Execute 1-Click Mutual NDA First →</a>
+          </div>
+
+          <div id="intake-error" class="alert-box pill-wet is-hidden" role="alert" aria-live="assertive"></div>
+          <div id="intake-success" class="alert-box pill-ok is-hidden" role="status" aria-live="polite">
+            <strong id="intake-success-title">Free 1st-Roof Request Prepared</strong>
+            <p id="intake-success-body"></p>
+            <div class="action-row">
+              <a id="intake-mailto-link" class="btn btn-dark" href="mailto:reports@decktherm.io">Open Pre-Filled Email to reports@decktherm.io</a>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="field-stack">
+        <strong>DeckTherm ASTM</strong>
+        <p class="muted-copy">ASTM C1153 thermal roof CAD and Word deliverable studio. Thermal anomalies require physical impedance or core-cut verification prior to wet insulation designation.</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/privacy">Zero-AI-Training Privacy</a></li>
+        <li><a href="/nda">1-Click Mutual NDA</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#intake">Free 1st Roof</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>

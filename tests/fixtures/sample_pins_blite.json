@@ -1,0 +1,86 @@
+{
+  "project_meta": {
+    "project_name": "Midwest Logistics Center \u2014 Redacted Roof B",
+    "camera_model": "FLIR E8xt",
+    "emissivity": 0.95
+  },
+  "base_plan_page": 0,
+  "cad_units": "ft",
+  "roof_outline_img": [
+    [
+      50,
+      50
+    ],
+    [
+      750,
+      50
+    ],
+    [
+      750,
+      550
+    ],
+    [
+      50,
+      550
+    ]
+  ],
+  "total_roof_sqft": 56000.0,
+  "suspect_pins": [
+    {
+      "zone_id": "S-01",
+      "u": 240.0,
+      "v": 220.0,
+      "polygon_img": [
+        [
+          170,
+          160
+        ],
+        [
+          310,
+          160
+        ],
+        [
+          310,
+          280
+        ],
+        [
+          170,
+          280
+        ]
+      ],
+      "approx_sqft": 9520.0,
+      "ir_image_path": "sample_ir_photo_1.png",
+      "rgb_image_path": "sample_rgb_photo_1.png",
+      "max_temp_c": 26.8,
+      "ambient_or_ref_temp_c": 21.4,
+      "notes": "Warm thermal signature near west parapet scupper"
+    },
+    {
+      "zone_id": "S-02",
+      "u": 540.0,
+      "v": 340.0,
+      "approx_sqft": 3200.0,
+      "ir_image_path": "sample_ir_photo_2.png",
+      "rgb_image_path": "sample_rgb_photo_2.png",
+      "max_temp_c": 24.9,
+      "ambient_or_ref_temp_c": 21.4,
+      "notes": "Elevated signature adjacent to RTU-1 curb"
+    }
+  ],
+  "dry_control_pins": [
+    {
+      "zone_id": "DC-01",
+      "u": 140.0,
+      "v": 460.0,
+      "approx_sqft": 120.0,
+      "mean_temp_c": 21.2
+    },
+    {
+      "zone_id": "DC-02",
+      "u": 650.0,
+      "v": 460.0,
+      "approx_sqft": 120.0,
+      "mean_temp_c": 21.3
+    }
+  ]
+}

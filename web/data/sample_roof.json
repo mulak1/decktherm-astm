@@ -1,0 +1,248 @@
+{
+  "project_id": "MIDWEST-DIST-BLDG-B",
+  "facility_label": "Midwest Distribution Center, Building B (Anonymized Sample)",
+  "location_redacted": "Oak Brook Industrial Corridor, IL (Street Address Redacted)",
+  "roof_assembly": "60-mil White TPO over 2-Layer Polyisocyanurate, Steel Deck",
+  "total_roof_sqft": 64200,
+  "survey_metadata": {
+    "agl_ft": 185,
+    "sensor": "DJI M3T 640x512 Radiometric Thermal (16-bit GeoTIFF, 0.21 ft/px GSD)",
+    "survey_date": "2026-10-18",
+    "sunset_local": "18:04 CDT",
+    "scan_window_local": "20:10 - 20:54 CDT (2h 06m post-sunset)",
+    "ingestion_path": "Path (a): Pre-stitched 16-bit Radiometric GeoTIFF"
+  },
+  "weather": {
+    "source_label": "Nearest Station Reference",
+    "station_id": "KORD",
+    "station_name": "Chicago O'Hare International Airport (ASOS)",
+    "distance_m": 14820,
+    "distance_mi": 9.2,
+    "observations": {
+      "daytime_solar_load": "Clear-to-Few (FEW045) - 8.4 hrs direct solar gain",
+      "preceding_24h_precip_in": 0.0,
+      "wind_speed_mph": 8.1,
+      "ambient_temp_f": 54.0,
+      "dew_point_f": 41.0,
+      "dew_point_spread_f": 13.0,
+      "sky_condition": "CLR"
+    },
+    "astm_checks": {
+      "solar_load": "PASS",
+      "precip_24h": "PASS",
+      "wind_under_15mph": "PASS",
+      "dew_spread_positive": "PASS",
+      "post_sunset_window": "PASS"
+    },
+    "on_roof_editable_fields": {
+      "on_roof_wind_mph": "7.5",
+      "on_roof_ambient_f": "53.2",
+      "on_roof_surface_dry": "Dry surface, zero standing dew or frost",
+      "on_roof_operator_note": "Slight radiant reflection near RTU-3 exhaust louvers; roof membrane confirmed dry at 20:15 CDT."
+    }
+  },
+  "rubber_sheet_transform": {
+    "cad_origin": [0.0, 0.0],
+    "units": "feet",
+    "p1": {
+      "id": "P1",
+      "label": "P1: NW Parapet Corner",
+      "img_uv": [84, 62],
+      "cad_xy": [0.0, 220.0]
+    },
+    "p2": {
+      "id": "P2",
+      "label": "P2: SE Bay Notch Corner",
+      "img_uv": [1341, 1084],
+      "cad_xy": [270.0, 0.0]
+    },
+    "scale_ft_per_px": 0.2102,
+    "rotation_deg": -1.84,
+    "translation_ft": [-17.66, 233.03],
+    "residual_rms_ft": 0.18
+  },
+  "roof_outline_cad_ft": [
+    [0, 0],
+    [270, 0],
+    [270, 60],
+    [300, 60],
+    [300, 220],
+    [0, 220]
+  ],
+  "stage1": {
+    "stage": "STAGE_1_PRE_VERIFICATION",
+    "anomaly_label": "Unverified Suspect Thermal Anomalies",
+    "suspect_zones": [
+      {
+        "id": "S-01",
+        "name": "West Loading Apron",
+        "sqft": 6420,
+        "delta_t_f": 8.4,
+        "cad_bounds": [22, 128, 129, 188],
+        "tag_cad_xy": [26, 180]
+      },
+      {
+        "id": "S-02",
+        "name": "Center Drain Valley",
+        "sqft": 2740,
+        "delta_t_f": 6.9,
+        "cad_bounds": [148, 112, 206, 159],
+        "tag_cad_xy": [151, 118]
+      },
+      {
+        "id": "S-03",
+        "name": "North Scupper Pond",
+        "sqft": 1480,
+        "delta_t_f": 4.1,
+        "cad_bounds": [112, 178, 152, 215],
+        "tag_cad_xy": [114, 181]
+      },
+      {
+        "id": "S-04",
+        "name": "RTU-3 Curb Plume",
+        "sqft": 1120,
+        "delta_t_f": 9.8,
+        "cad_bounds": [220, 146, 260, 174],
+        "tag_cad_xy": [222, 149]
+      },
+      {
+        "id": "S-05",
+        "name": "Mid-Span Steel Beam",
+        "sqft": 1060,
+        "delta_t_f": 4.5,
+        "cad_bounds": [140, 26, 246, 48],
+        "tag_cad_xy": [143, 37]
+      },
+      {
+        "id": "S-06",
+        "name": "East Paver Ballast Strip",
+        "sqft": 1040,
+        "delta_t_f": 3.8,
+        "cad_bounds": [265, 76, 291, 116],
+        "tag_cad_xy": [267, 80]
+      }
+    ],
+    "dry_control_zones": [
+      {
+        "id": "DC-01",
+        "name": "SW Field Baseline",
+        "sqft": 1800,
+        "delta_t_f": 0.0,
+        "cad_bounds": [28, 22, 88, 52],
+        "tag_cad_xy": [31, 45]
+      },
+      {
+        "id": "DC-02",
+        "name": "NE Field Baseline",
+        "sqft": 1800,
+        "delta_t_f": 0.2,
+        "cad_bounds": [232, 182, 292, 212],
+        "tag_cad_xy": [235, 205]
+      }
+    ],
+    "tramex_grid_summary": {
+      "spacing_ft": 10,
+      "total_points": 642,
+      "method": "ASTM D7954 / Tramex Dec Scanner CSV"
+    }
+  },
+  "stage2": {
+    "stage": "STAGE_2_VERIFIED",
+    "ibc_threshold_pct": 25.0,
+    "verified_wet_sqft": 9160,
+    "verified_wet_pct": 14.27,
+    "exceeds_ibc_threshold": false,
+    "pin_resolutions": [
+      {
+        "pin_id": "C-01",
+        "zone_id": "S-01",
+        "cad_xy": [54, 158],
+        "classification": "Wet",
+        "tramex_reading": 94,
+        "core_note": "Saturated 2-layer polyiso; 48% gravimetric moisture."
+      },
+      {
+        "pin_id": "C-02",
+        "zone_id": "S-01",
+        "cad_xy": [104, 156],
+        "classification": "Wet",
+        "tramex_reading": 89,
+        "core_note": "Damp top facer and wet bottom board near lap seam."
+      },
+      {
+        "pin_id": "C-03",
+        "zone_id": "S-02",
+        "cad_xy": [177, 136],
+        "classification": "Wet",
+        "tramex_reading": 86,
+        "core_note": "Localized moisture pocket around primary drain sump."
+      },
+      {
+        "pin_id": "C-04",
+        "zone_id": "S-03",
+        "cad_xy": [132, 196],
+        "classification": "False Positive: Ponding",
+        "tramex_reading": 14,
+        "core_note": "Shallow residual ponding ring; polyiso core completely dry."
+      },
+      {
+        "pin_id": "C-05",
+        "zone_id": "S-04",
+        "cad_xy": [240, 160],
+        "classification": "False Positive: HVAC",
+        "tramex_reading": 11,
+        "core_note": "RTU-3 discharge heat plume; core sample confirmed dry."
+      },
+      {
+        "pin_id": "C-06",
+        "zone_id": "S-05",
+        "cad_xy": [193, 37],
+        "classification": "False Positive: Thermal Bridge",
+        "tramex_reading": 12,
+        "core_note": "Exposed structural steel flange thermal bridge; dry core."
+      },
+      {
+        "pin_id": "C-07",
+        "zone_id": "S-06",
+        "cad_xy": [278, 96],
+        "classification": "False Positive: Ballast",
+        "tramex_reading": 15,
+        "core_note": "Double-stacked concrete walkway pavers retaining solar heat."
+      },
+      {
+        "pin_id": "C-08",
+        "zone_id": "DC-01",
+        "cad_xy": [58, 37],
+        "classification": "Dry",
+        "tramex_reading": 8,
+        "core_note": "Dry Control Baseline 1: 2.0% moisture, intact membrane."
+      },
+      {
+        "pin_id": "C-09",
+        "zone_id": "DC-02",
+        "cad_xy": [262, 197],
+        "classification": "Dry",
+        "tramex_reading": 9,
+        "core_note": "Dry Control Baseline 2: 2.1% moisture, intact membrane."
+      }
+    ]
+  },
+  "dxf_layers": {
+    "IR_SUSPECT": {
+      "color": "#F59E0B",
+      "description": "Stage-1 Unverified Suspect Thermal Anomalies"
+    },
+    "IR_VERIFIED_WET": {
+      "color": "#EF4444",
+      "description": "Stage-2 Ground-Truth Confirmed Moisture Boundaries"
+    },
+    "CORE_CUT_PINS": {
+      "color": "#2DD4BF",
+      "description": "Physical Core Cuts and Tramex Verification Pins"
+    },
+    "DRY_CONTROL": {
+      "color": "#38BDF8",
+      "description": "Baseline Dry Control Reference Zones"
+    }
+  }
+}
