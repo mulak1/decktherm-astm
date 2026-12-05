@@ -10,6 +10,9 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -68,8 +71,9 @@ export async function startStaticServer({ rootDir, port = 0 }) {
       }
 
       const content = await readFile(target);
-      const mime = MIME_TYPES[extname(target)] || 'application/octet-stream';
-      const extraHeaders = target.includes(`${sep}data${sep}`) ? { 'Cache-Control': 'public, max-age=300' } : {};
+      const mime = MIME_TYPES[extname(target).toLowerCase()] || 'application/octet-stream';
+      const extraHeaders = (target.includes(`${sep}data${sep}`) || target.includes(`${sep}assets${sep}`))
+        ? { 'Cache-Control': 'public, max-age=300' } : {};
       res.writeHead(status, { ...SECURITY_HEADERS, ...extraHeaders, 'Content-Type': mime });
       res.end(content);
     } catch (err) {

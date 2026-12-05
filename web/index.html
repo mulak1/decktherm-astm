@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@600;700&display=swap">
+  <link rel="preload" as="image" href="/assets/sample-roof-ortho.jpg">
   <link rel="stylesheet" href="/css/styles.css">
   <script type="module" src="/js/preview.js"></script>
 </head>
@@ -70,6 +71,10 @@
             <button type="button" class="stage-btn" id="btn-stage2" data-stage="stage2" aria-pressed="false">Stage 2: Ground-Truth Verified</button>
           </div>
           <div class="layer-controls" role="group" aria-label="DXF layer toggles">
+            <label class="layer-toggle">
+              <input type="checkbox" id="layer-ortho" checked>
+              <span>ROOF_ORTHO</span>
+            </label>
             <label class="layer-toggle">
               <input type="checkbox" id="layer-suspect" checked>
               <span>IR_SUSPECT</span>

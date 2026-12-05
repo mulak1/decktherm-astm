@@ -262,11 +262,21 @@ async function run() {
     await page.fill('#ibc-threshold-input', '30');
     assert.ok((await page.locator('#ibc-verdict-badge').innerText()).includes('Recover Eligible'));
 
-    // Toggle all 4 DXF layers
-    for (const sel of ['#layer-suspect', '#layer-wet', '#layer-pins', '#layer-dry']) {
-      await page.uncheck(sel);
-      await page.check(sel);
-    }
+    // Verify ROOF_ORTHO asset MIME + clip-path + toggle + stable <image> node, plus DXF layers
+    const orthoResp = await page.request.get(`${srv.baseUrl}/assets/sample-roof-ortho.jpg`);
+    assert.equal(orthoResp.status(), 200);
+    assert.ok((orthoResp.headers()['content-type'] || '').startsWith('image/jpeg'));
+    const orthoLayer = page.locator('#roof-floorplan-svg g[data-layer="ROOF_ORTHO"]');
+    assert.equal(await page.locator('#roof-floorplan-svg defs clipPath#roof-outline-clip path').count(), 1);
+    assert.equal(await orthoLayer.getAttribute('clip-path'), 'url(#roof-outline-clip)');
+    assert.equal(await orthoLayer.locator('image[href="/assets/sample-roof-ortho.jpg"]').count(), 1);
+    await page.evaluate(() => { window.__orthoImg = document.querySelector('#roof-floorplan-svg g[data-layer="ROOF_ORTHO"] image'); });
+    await page.uncheck('#layer-ortho');
+    assert.equal(await orthoLayer.getAttribute('visibility'), 'hidden');
+    await page.check('#layer-ortho');
+    assert.equal(await orthoLayer.getAttribute('visibility'), null);
+    assert.equal(await page.evaluate(() => document.querySelector('#roof-floorplan-svg g[data-layer="ROOF_ORTHO"] image') === window.__orthoImg), true, 'ROOF_ORTHO <image> torn down on re-render');
+    for (const sel of ['#layer-suspect', '#layer-wet', '#layer-pins', '#layer-dry']) { await page.uncheck(sel); await page.check(sel); }
 
     // Edit DOCX narrative & inspect NOAA Weather and DXF tabs
     await page.fill('#docx-narrative-input', 'Edited Appendix B note for corporate Word integration.');
@@ -280,11 +290,9 @@ async function run() {
     await page.fill('#onroof-wind', '-5');
     assert.equal(await page.locator('#onroof-wind').getAttribute('aria-invalid'), 'true');
     const negWindText = await page.locator('#check-wind').innerText();
-    assert.equal(negWindText.includes('PASS'), false, `Negative wind speed must not pass: ${negWindText}`);
-    assert.ok(negWindText.includes('INVALID'), `Expected INVALID for negative wind speed, got: ${negWindText}`);
+    assert.ok(!negWindText.includes('PASS') && negWindText.includes('INVALID'), `Negative wind must be INVALID: ${negWindText}`);
     await page.fill('#onroof-wind', '7.5');
     assert.equal(await page.locator('#onroof-wind').getAttribute('aria-invalid'), 'false');
-
     await page.click('#tab-dxf');
     assert.ok((await page.locator('#panel-dxf').innerText()).includes('IR_VERIFIED_WET'));
     await page.screenshot({ path: join(SCREENSHOT_DIR, 'desktop-stage2.png'), fullPage: true });
@@ -311,26 +319,19 @@ async function run() {
     await page.click('#nda-execute-btn');
     assert.equal(await page.locator('#nda-error').isVisible(), true);
     assert.equal(await page.locator('#nda-receipt-panel').isVisible(), false);
-
     await page.fill('#nda-firm', 'Midwest Envelope Diagnostics');
     await page.fill('#nda-name', 'Alex Mercer');
     await page.fill('#nda-email', 'alex@midwestenvelope.com');
     await page.check('#nda-itar-attest');
     await page.click('#nda-execute-btn');
-
     await page.waitForSelector('#nda-receipt-panel:not(.is-hidden)');
     const sha = (await page.locator('#nda-sha256').innerText()).trim();
     assert.match(sha, /^[a-f0-9]{64}$/);
     const refId = (await page.locator('#nda-ref-id').innerText()).trim();
     assert.match(refId, /^DT-NDA-[A-F0-9]{12}$/);
-
     await page.reload({ waitUntil: 'networkidle' });
     assert.equal(await page.locator('#nda-receipt-panel').isVisible(), true);
-
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('#nda-download-txt-btn'),
-    ]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#nda-download-txt-btn')]);
     assert.ok(download.suggestedFilename().endsWith('.txt'));
     const dlPath = await download.path();
     const dlContent = await readFile(dlPath, 'utf8');

@@ -1,4 +1,5 @@
-const SVG_NS = 'http://www.w3.org/2000/svg';
+import { renderSvgMap } from './cad_map.js';
+
 const NDA_STORAGE_KEY = 'decktherm_mnda_receipt_v1';
 const INTAKE_STORAGE_KEY = 'decktherm_intake_last_v1';
 
@@ -6,6 +7,7 @@ const state = {
   data: null,
   stage: 'stage1',
   layers: {
+    ROOF_ORTHO: true,
     IR_SUSPECT: true,
     IR_VERIFIED_WET: false,
     CORE_CUT_PINS: true,
@@ -19,25 +21,9 @@ const state = {
   docxDrafts: { stage1: '', stage2: '' },
 };
 
-const svgX = (xFt) => 95 + xFt * 2.4;
-const svgY = (yFt) => 616 - yFt * 2.4;
 const byId = (id) => document.getElementById(id);
 
-function svgEl(tag, attrs = {}, text = '') {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  if (text) node.textContent = text;
-  return node;
-}
-
 const getEffectiveClass = (pin) => state.pinOverrides[pin.pin_id] || pin.classification;
-
-function pinColor(classification) {
-  if (state.stage === 'stage1') return '#F59E0B';
-  if (classification === 'Wet') return '#EF4444';
-  if (classification === 'Dry') return '#38BDF8';
-  return '#2DD4BF';
-}
 
 function computeStage2Metrics() {
   const { data } = state;
@@ -63,129 +49,6 @@ function computeStage2Metrics() {
   const thresholdValid = !state.ibcThresholdError && state.ibcThresholdPct !== null;
   const exceeds = thresholdValid ? wetPct > state.ibcThresholdPct : null;
   return { wetZoneIds, wetSqft, wetPct, exceeds };
-}
-
-function addZoneRects(group, zones, style, badgeWidth, textFill) {
-  for (const z of zones) {
-    const [x1, y1, x2, y2] = z.cad_bounds;
-    const rx = svgX(x1);
-    const ry = svgY(y2);
-    group.appendChild(svgEl('rect', {
-      x: rx, y: ry, width: svgX(x2) - rx, height: svgY(y1) - ry, rx: 3, ...style,
-    }));
-    const [tx, ty] = z.tag_cad_xy;
-    const bx = svgX(tx);
-    const by = svgY(ty) - 8;
-    group.appendChild(svgEl('rect', { x: bx, y: by, width: badgeWidth, height: 16, rx: 3, fill: '#111518', stroke: style.stroke, 'stroke-width': 1 }));
-    group.appendChild(svgEl('text', {
-      x: bx + badgeWidth / 2, y: by + 11.5, 'text-anchor': 'middle', fill: textFill,
-      'font-size': 10, 'font-weight': 700, 'data-label-box': `zone-${z.id}`,
-    }, z.id));
-  }
-}
-
-function renderSvgMap() {
-  const svg = byId('roof-floorplan-svg');
-  if (!svg || !state.data) return;
-  const activeEl = document.activeElement;
-  const focusedPinId = activeEl && svg.contains(activeEl) ? activeEl.getAttribute('data-pin-id') : null;
-  svg.replaceChildren();
-  const { data } = state;
-  const metrics = computeStage2Metrics();
-
-  const grid = svgEl('g', { 'data-layer': 'DRAFTING_GRID', opacity: '0.32', 'pointer-events': 'none' });
-  for (let x = 0; x <= 300; x += 40) grid.appendChild(svgEl('line', { x1: svgX(x), y1: svgY(220), x2: svgX(x), y2: svgY(0), stroke: '#2A343D', 'stroke-width': 1 }));
-  for (let y = 0; y <= 220; y += 40) grid.appendChild(svgEl('line', { x1: svgX(0), y1: svgY(y), x2: svgX(300), y2: svgY(y), stroke: '#2A343D', 'stroke-width': 1 }));
-  svg.appendChild(grid);
-
-  const pts = data.roof_outline_cad_ft.map(([x, y]) => `${svgX(x)},${svgY(y)}`).join(' ');
-  const outline = svgEl('g', { 'data-layer': 'ROOF_OUTLINE', 'pointer-events': 'none' });
-  outline.appendChild(svgEl('polygon', { points: pts, fill: '#182128', stroke: '#94A3B8', 'stroke-width': 2.5 }));
-  svg.appendChild(outline);
-
-  const suspect = svgEl('g', { 'data-layer': 'IR_SUSPECT', 'pointer-events': 'none' });
-  if (!state.layers.IR_SUSPECT) suspect.setAttribute('visibility', 'hidden');
-  addZoneRects(suspect, data.stage1.suspect_zones, {
-    fill: '#F59E0B', 'fill-opacity': '0.16', stroke: '#F59E0B', 'stroke-width': 1.8, 'stroke-dasharray': '5 3',
-  }, 38, '#FDE68A');
-  svg.appendChild(suspect);
-
-  const wetGroup = svgEl('g', { 'data-layer': 'IR_VERIFIED_WET', 'pointer-events': 'none' });
-  if (state.stage !== 'stage2' || !state.layers.IR_VERIFIED_WET) wetGroup.setAttribute('visibility', 'hidden');
-  if (state.stage === 'stage2') {
-    const allZones = [...data.stage1.suspect_zones, ...data.stage1.dry_control_zones];
-    for (const z of allZones) {
-      if (!metrics.wetZoneIds.has(z.id)) continue;
-      const [x1, y1, x2, y2] = z.cad_bounds;
-      const rx = svgX(x1);
-      const ry = svgY(y2);
-      wetGroup.appendChild(svgEl('rect', {
-        x: rx, y: ry, width: svgX(x2) - rx, height: svgY(y1) - ry, rx: 3,
-        fill: '#EF4444', 'fill-opacity': '0.32', stroke: '#EF4444', 'stroke-width': 2.4,
-      }));
-    }
-  }
-  svg.appendChild(wetGroup);
-
-  const dry = svgEl('g', { 'data-layer': 'DRY_CONTROL', 'pointer-events': 'none' });
-  if (!state.layers.DRY_CONTROL) dry.setAttribute('visibility', 'hidden');
-  addZoneRects(dry, data.stage1.dry_control_zones, {
-    fill: '#38BDF8', 'fill-opacity': '0.14', stroke: '#38BDF8', 'stroke-width': 1.6,
-  }, 42, '#BAE6FD');
-  svg.appendChild(dry);
-
-  const align = svgEl('g', { 'data-layer': 'CAD_ALIGNMENT', 'pointer-events': 'none' });
-  if (!state.layers.CAD_ALIGNMENT) align.setAttribute('visibility', 'hidden');
-  align.appendChild(svgEl('line', { x1: svgX(0), y1: 56, x2: svgX(300), y2: 56, stroke: '#64748B', 'stroke-width': 1.2 }));
-  align.appendChild(svgEl('text', { x: 455, y: 48, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-size': 11, 'font-weight': 600, 'data-label-box': 'dim-top' }, '300.0 ft CAD Span'));
-  align.appendChild(svgEl('text', { x: 46, y: 352, 'text-anchor': 'middle', fill: '#CBD5E1', 'font-size': 11, 'font-weight': 600, 'data-label-box': 'dim-left' }, '220.0 ft'));
-  align.appendChild(svgEl('circle', { cx: svgX(0), cy: svgY(220), r: 6, fill: 'none', stroke: '#2DD4BF', 'stroke-width': 2 }));
-  align.appendChild(svgEl('text', { x: 20, y: 72, fill: '#2DD4BF', 'font-size': 11, 'font-weight': 700, 'data-label-box': 'p1' }, 'P1 (0, 220)'));
-  align.appendChild(svgEl('circle', { cx: svgX(270), cy: svgY(0), r: 6, fill: 'none', stroke: '#2DD4BF', 'stroke-width': 2 }));
-  align.appendChild(svgEl('text', { x: 756, y: 612, fill: '#2DD4BF', 'font-size': 11, 'font-weight': 700, 'data-label-box': 'p2' }, 'P2 (270, 0)'));
-  align.appendChild(svgEl('text', { x: 95, y: 634, fill: '#94A3B8', 'font-size': 11, 'font-weight': 600, 'data-label-box': 'origin' }, 'Origin (0, 0) ft'));
-  svg.appendChild(align);
-
-  const pins = svgEl('g', { 'data-layer': 'CORE_CUT_PINS' });
-  if (!state.layers.CORE_CUT_PINS) pins.setAttribute('visibility', 'hidden');
-  for (const pin of data.stage2.pin_resolutions) {
-    const cx = svgX(pin.cad_xy[0]);
-    const cy = svgY(pin.cad_xy[1]);
-    const color = pinColor(getEffectiveClass(pin));
-    const isSel = pin.pin_id === state.selectedPinId;
-    const g = svgEl('g', {
-      role: 'button', tabindex: '0', 'data-pin-id': pin.pin_id, 'aria-pressed': String(isSel),
-      'aria-label': `Inspect pin ${pin.pin_id} in zone ${pin.zone_id}`,
-    });
-    const lx = pin.pin_id === 'C-07' ? cx - 17 : cx + 11;
-    const ly = pin.pin_id === 'C-07' ? cy - 28 : cy - 8;
-    const hitSize = 76;
-    const hx = Math.max(0, Math.min(920 - hitSize, cx - hitSize / 2));
-    const hy = Math.max(0, Math.min(640 - hitSize, cy - hitSize / 2));
-    g.appendChild(svgEl('rect', {
-      x: hx, y: hy, width: hitSize, height: hitSize,
-      fill: 'transparent', stroke: 'none',
-    }));
-    g.appendChild(svgEl('circle', {
-      cx, cy, r: isSel ? 9 : 7, fill: color, stroke: isSel ? '#FFFFFF' : '#111518',
-      'stroke-width': isSel ? 2.5 : 1.5, 'data-pin-marker': pin.pin_id,
-    }));
-    g.appendChild(svgEl('rect', { x: lx, y: ly, width: 34, height: 16, rx: 3, fill: '#111518', stroke: color, 'stroke-width': 1 }));
-    g.appendChild(svgEl('text', {
-      x: lx + 17, y: ly + 11.5, 'text-anchor': 'middle', fill: '#F8FAFC',
-      'font-size': 10, 'font-weight': 700, 'data-label-box': `pin-${pin.pin_id}`,
-    }, pin.pin_id));
-    g.addEventListener('click', () => { state.selectedPinId = pin.pin_id; renderAll(); });
-    g.addEventListener('keydown', (evt) => {
-      if (evt.key === 'Enter' || evt.key === ' ') { evt.preventDefault(); state.selectedPinId = pin.pin_id; renderAll(); }
-    });
-    pins.appendChild(g);
-  }
-  svg.appendChild(pins);
-  if (focusedPinId) {
-    const nextFocused = svg.querySelector(`[data-pin-id="${CSS.escape(focusedPinId)}"]`);
-    if (nextFocused) nextFocused.focus({ preventScroll: true });
-  }
 }
 
 function renderLegend() {
@@ -356,7 +219,13 @@ function renderAppendices() {
 
 function renderAll() {
   if (!state.data) return;
-  renderSvgMap();
+  renderSvgMap({
+    svg: byId('roof-floorplan-svg'),
+    state,
+    metrics: computeStage2Metrics(),
+    getEffectiveClass,
+    onSelectPin: (pinId) => { state.selectedPinId = pinId; renderAll(); },
+  });
   renderLegend();
   renderInspector();
   renderAppendices();
@@ -366,7 +235,7 @@ function bindEvents() {
   byId('btn-stage1').addEventListener('click', () => { state.stage = 'stage1'; state.layers.IR_VERIFIED_WET = false; renderAll(); });
   byId('btn-stage2').addEventListener('click', () => { state.stage = 'stage2'; state.layers.IR_VERIFIED_WET = true; renderAll(); });
 
-  for (const [id, key] of [['layer-suspect', 'IR_SUSPECT'], ['layer-wet', 'IR_VERIFIED_WET'], ['layer-pins', 'CORE_CUT_PINS'], ['layer-dry', 'DRY_CONTROL'], ['layer-align', 'CAD_ALIGNMENT']]) {
+  for (const [id, key] of [['layer-ortho', 'ROOF_ORTHO'], ['layer-suspect', 'IR_SUSPECT'], ['layer-wet', 'IR_VERIFIED_WET'], ['layer-pins', 'CORE_CUT_PINS'], ['layer-dry', 'DRY_CONTROL'], ['layer-align', 'CAD_ALIGNMENT']]) {
     byId(id).addEventListener('change', (evt) => { state.layers[key] = evt.target.checked; renderAll(); });
   }
   const syncIbcThreshold = (evt) => {
