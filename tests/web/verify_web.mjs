@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startStaticServer } from './server.mjs';
+import { loadPlaywright, startStaticServer } from './server.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(__dirname, '../..');
@@ -13,27 +12,6 @@ const WEB_DIR = resolve(__dirname, '../../web');
 const SCREENSHOT_DIR =
   process.env.DECKTHERM_SCREENSHOT_DIR ||
   join(os.tmpdir(), 'decktherm-screenshots');
-const require = createRequire(import.meta.url);
-
-async function loadPlaywright() {
-  const candidates = [
-    ...(process.env.PLAYWRIGHT_MODULE_PATH ? [process.env.PLAYWRIGHT_MODULE_PATH] : []),
-    join(APP_ROOT, 'node_modules/playwright/index.js'),
-    resolve(APP_ROOT, '../node_modules/playwright/index.js'),
-    resolve(APP_ROOT, '../studio/abandon-alpha/node_modules/playwright/index.js'),
-    resolve(APP_ROOT, '../studio/sponsor-radar/node_modules/playwright/index.js'),
-  ];
-  const npxDir = join(os.homedir(), '.npm/_npx');
-  if (fs.existsSync(npxDir)) {
-    for (const sub of fs.readdirSync(npxDir)) {
-      candidates.push(join(npxDir, sub, 'node_modules/playwright/index.js'));
-    }
-  }
-  for (const cand of candidates) {
-    if (fs.existsSync(cand)) return require(cand);
-  }
-  return await import('playwright');
-}
 
 const FORBIDDEN_LEAK_RE =
   /AI Search Fix Pack|Full 3-File AI Pack|\/llms\.txt|ChatGPT Citations|Perplexity Prompts|STEP 3 OF 3|Built for Founders & Marketers|#SH-|TEST ACCOUNT|SAMPLE ACCOUNT|Lorem ipsum/i;
@@ -148,7 +126,7 @@ async function checkSvgLabelCollisions(page, label) {
 
 async function run() {
   await mkdir(SCREENSHOT_DIR, { recursive: true });
-  const { chromium } = await loadPlaywright();
+  const { chromium } = await loadPlaywright(APP_ROOT);
   const srv = await startStaticServer({ rootDir: WEB_DIR });
   const browser = await chromium.launch({ headless: true });
 

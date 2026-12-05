@@ -1,3 +1,4 @@
+import { COMPARE_REF_STORAGE_KEY, formatIbcPct, sanitizeRef } from './astm_math.js';
 import { renderSvgMap } from './cad_map.js';
 
 const NDA_STORAGE_KEY = 'decktherm_mnda_receipt_v1';
@@ -114,14 +115,7 @@ function renderInspector() {
       const threshLabel = Number(threshVal.toFixed(2)) === threshVal
         ? threshVal.toFixed(2)
         : String(threshVal);
-      let wetLabel = metrics.wetPct.toFixed(2);
-      for (const digits of [2, 3, 4]) {
-        const cand = metrics.wetPct.toFixed(digits);
-        const candNum = Number(cand);
-        const consistent = metrics.exceeds ? candNum > threshVal : candNum <= threshVal;
-        wetLabel = cand;
-        if (consistent) break;
-      }
+      const wetLabel = formatIbcPct(metrics.wetPct, threshVal, metrics.exceeds);
       ibcBadge.className = metrics.exceeds ? 'pill pill-wet' : 'pill pill-ok';
       ibcBadge.textContent = metrics.exceeds
         ? `${wetLabel}% > ${threshLabel}% IBC Threshold: Full Replacement Review`
@@ -312,7 +306,7 @@ function initIntakeForm() {
       `Saved for ${payload.firm} (${payload.email}) under ${payload.datasetStatus}. Use the email link below to attach or link your closed/anonymized roof dataset.`;
     const subject = encodeURIComponent(`DeckTherm ASTM Free 1st Roof: ${payload.firm}`);
     const body = encodeURIComponent(
-      `Name: ${payload.name}\nFirm: ${payload.firm}\nPath: ${payload.path}\nStatus: ${payload.datasetStatus}\nNDA Ref: ${payload.ndaRef || 'None'}\nNotes: ${payload.notes}`
+      `Name: ${payload.name}\nFirm: ${payload.firm}\nPath: ${payload.path}\nStatus: ${payload.datasetStatus}\nNDA Ref: ${payload.ndaRef || 'None'}\nRef: ${payload.refSource || 'direct'}\nNotes: ${payload.notes}`
     );
     byId('intake-mailto-link').setAttribute('href', `mailto:mulak1@gmail.com?subject=${subject}&body=${body}`);
     okBox.classList.remove('is-hidden');
@@ -338,9 +332,17 @@ function initIntakeForm() {
       errBox.classList.remove('is-hidden');
       return;
     }
+    let refSource = sanitizeRef(new URLSearchParams(window.location.search).get('ref'));
+    if (!refSource) {
+      try {
+        const storedRef = JSON.parse(localStorage.getItem(COMPARE_REF_STORAGE_KEY) || 'null');
+        const safeSlug = sanitizeRef(storedRef?.slug);
+        if (safeSlug) refSource = `compare-${safeSlug}`;
+      } catch {}
+    }
     const payload = {
       name, firm, email, path: byId('intake-path').value, datasetStatus: byId('intake-dataset-status').value,
-      ndaRef: ndaInput.value.trim(), notes: byId('intake-notes').value.trim(), savedAt: new Date().toISOString(),
+      ndaRef: ndaInput.value.trim(), refSource: refSource || 'direct', notes: byId('intake-notes').value.trim(), savedAt: new Date().toISOString(),
     };
     try { localStorage.setItem(INTAKE_STORAGE_KEY, JSON.stringify(payload)); } catch {}
     showConfirmation(payload);

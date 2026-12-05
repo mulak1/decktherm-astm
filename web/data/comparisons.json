@@ -1,0 +1,183 @@
+{
+  "siteUrl": "https://decktherm.io",
+  "brand": "DeckTherm ASTM",
+  "updatedDate": "2026-12-04",
+  "competitors": [
+    {
+      "slug": "dronedeploy",
+      "name": "DroneDeploy Thermal",
+      "category": "Drone Mapping & Ortho Platform",
+      "headline": "DeckTherm ASTM vs. DroneDeploy Thermal for Commercial Roof Moisture Surveys",
+      "metaTitle": "DeckTherm ASTM vs. DroneDeploy Thermal | 2-Point Aligned .DXF & ASTM C1153 .DOCX",
+      "metaDescription": "Compare DeckTherm ASTM vs. DroneDeploy Thermal for commercial flat roofs. Keep DroneDeploy for orthomosaic stitching and get 2-point CAD .DXF, editable Word Appendix B, and NOAA logs in 24 hours.",
+      "summary": "DroneDeploy excels at flight planning and stitching thermal orthomosaics, but stops short of 2-point (0,0) building CAD .DXF registration, ASTM C1153 Stage-1/Stage-2 ground-truth verification, and editable Word Appendix B deliverables.",
+      "keepWhen": "Keep DroneDeploy for automated flight capture, cloud photogrammetry stitching, and RGB/thermal orthomosaic export.",
+      "switchWhen": "Use DeckTherm ASTM to convert your DroneDeploy GeoTIFF ortho + Tramex/core notes into a 2-point aligned .DXF, editable .DOCX Appendix B, and NOAA ASOS weather log in 24 hours for $99/roof.",
+      "rows": [
+        ["Primary Output", "2-point (0,0) CAD .DXF + editable .DOCX + PDF", "Cloud thermal ortho map & web annotations"],
+        ["ASTM C1153 Stage-1 / Stage-2 Split", "Strict Stage-1 suspect vs. Stage-2 core-verified wet", "Manual user annotations only"],
+        ["IBC 25% Threshold Math", "Auto-calculated from verified wet sq ft only", "Not built in"],
+        ["NOAA / ASOS Weather Compliance Log", "Included (Nearest Station Reference + on-roof fields)", "Not included"],
+        ["Pricing Model", "$99/roof pay-as-you-go (zero annual seat lock-in)", "Annual SaaS enterprise subscription"]
+      ],
+      "faqs": [
+        ["Can I upload a GeoTIFF exported from DroneDeploy directly to DeckTherm ASTM?", "Yes. Export your pre-stitched 16-bit radiometric thermal GeoTIFF from DroneDeploy along with two CAD reference corners and we return the aligned .DXF and editable .DOCX within 24 hours."],
+        ["Does DeckTherm ASTM replace DroneDeploy flight planning?", "No — DeckTherm slots downstream of DroneDeploy so you keep your existing drone and flight software while eliminating 4–6 hours of manual CAD tracing and Word formatting."]
+      ]
+    },
+    {
+      "slug": "dji-thermal-analysis-tool",
+      "name": "DJI Thermal Analysis Tool (DTAT 3)",
+      "category": "Desktop Single-Frame IR Viewer",
+      "headline": "DeckTherm ASTM vs. DJI Thermal Analysis Tool (DTAT 3) for Roof Surveys",
+      "metaTitle": "DeckTherm ASTM vs. DJI Thermal Analysis Tool (DTAT 3) | Roof IR to CAD .DXF",
+      "metaDescription": "Compare DeckTherm ASTM vs. DJI Thermal Analysis Tool (DTAT 3). Move beyond single-frame M3T/M30T image reports to stitched 2-point CAD .DXF layers and editable ASTM C1153 Word tables.",
+      "summary": "DJI Thermal Analysis Tool 3 is great for inspecting individual Mavic 3T or M30T RJPEG frames, but cannot rubber-sheet anomalies onto a building CAD base plan, aggregate total wet square footage, or generate editable ASTM C1153 Appendix B Word tables.",
+      "keepWhen": "Keep DTAT 3 for spot-checking single radiometric RJPEG temperatures and adjusting emissivity on individual frames.",
+      "switchWhen": "Use DeckTherm ASTM when a commercial client or IIBEC consultant needs a full-roof 2-point aligned .DXF, Tramex/core-cut reconciliation, and editable Word report in 24 hours.",
+      "rows": [
+        ["Full-Roof CAD .DXF Alignment", "2-point rubber-sheet similarity transform to (0,0) ft", "Not supported (single-image viewer)"],
+        ["Tramex / Core-Cut Reconciliation", "Pin-level Stage-2 verification & false-positive split", "Manual spreadsheet required"],
+        ["Report Format", "Editable corporate .DOCX + branded 2-page PDF", "Fixed per-image PDF export"],
+        ["NOAA / ASOS Weather Verification", "Automated Nearest Station Reference + ASTM checks", "Manual entry only"],
+        ["Turnaround per Commercial Roof", "24 hours ($99/roof) vs. 4–6 hrs manual assembly", "Manual frame-by-frame assembly"]
+      ],
+      "faqs": [
+        ["Do I need DJI Terra if I fly a Mavic 3T?", "You can send either a DJI Terra stitched GeoTIFF (Path a) or a roof PDF with pinned M3T thermal/RGB frames and core notes (Path b-lite)."],
+        ["Is DTAT 3 still useful alongside DeckTherm?", "Yes — many operators spot-check RJPEG radiometric values in DTAT 3 before sending the roof dataset to DeckTherm for CAD .DXF and Word Appendix B production."]
+      ]
+    },
+    {
+      "slug": "flir-thermal-studio",
+      "name": "FLIR Thermal Studio Pro",
+      "category": "Handheld & Drone IR Reporting Software",
+      "headline": "DeckTherm ASTM vs. FLIR Thermal Studio Pro for Commercial Flat Roofs",
+      "metaTitle": "DeckTherm ASTM vs. FLIR Thermal Studio Pro | ASTM C1153 CAD .DXF & Word Reports",
+      "metaDescription": "Compare DeckTherm ASTM vs. FLIR Thermal Studio Pro. Turn handheld FLIR photos or thermal orthos into 2-point aligned AutoCAD .DXF layers and editable ASTM C1153 .DOCX reports.",
+      "summary": "FLIR Thermal Studio Pro builds strong photo-pair PDF reports for handheld cameras, but lacks AutoCAD .DXF layer export, 2-point base-plan alignment, and IBC 25% verified-wet area recalculation across multi-zone commercial decks.",
+      "keepWhen": "Keep FLIR Thermal Studio Pro for handheld camera tuning, MSX blending, and single-equipment electrical/mechanical IR reports.",
+      "switchWhen": "Use DeckTherm ASTM when a commercial flat-roof client needs AutoCAD .DXF layers (IR_SUSPECT, IR_VERIFIED_WET, CORE_CUT_PINS, DRY_CONTROL) and an editable Word Appendix B.",
+      "rows": [
+        ["AutoCAD .DXF Layered Export", "Native 5-layer .DXF aligned to client base plan", "Not supported"],
+        ["Handheld FLIR Photo Ingestion", "Supported via Path (b-lite) roof PDF + pinned photos", "Native handheld workflow"],
+        ["Editable Word (.DOCX) Tables", "Clean editable .DOCX Appendix B for corporate templates", "PDF-centric report templates"],
+        ["Stage-1 / Stage-2 ASTM C1153 Guard", "Zero wet-insulation claims before physical verification", "User-enforced only"],
+        ["Software Subscription Required", "Zero subscription — $99/roof pay-as-you-go", "Annual per-seat desktop license"]
+      ],
+      "faqs": [
+        ["Can DeckTherm process handheld FLIR camera surveys without a drone?", "Yes. Path (b-lite) accepts a roof base-plan PDF with pinned handheld FLIR thermal/RGB photos plus your Tramex or core-cut log."],
+        ["Can we paste DeckTherm's .DOCX tables into our firm's Word template?", "Yes — every deliverable includes an unencrypted, editable .DOCX Appendix B built for direct drop-in to IIBEC and engineering firm templates."]
+      ]
+    },
+    {
+      "slug": "raptor-maps",
+      "name": "Raptor Maps",
+      "category": "Solar PV Thermal Analytics Platform",
+      "headline": "DeckTherm ASTM vs. Raptor Maps for Commercial Roof Thermographers",
+      "metaTitle": "DeckTherm ASTM vs. Raptor Maps | Purpose-Built Commercial Roof ASTM C1153",
+      "metaDescription": "Compare DeckTherm ASTM vs. Raptor Maps. Built specifically for commercial flat-roof ASTM C1153 moisture surveys with 2-point CAD .DXF, Tramex/core verification, and $99/roof pricing.",
+      "summary": "Raptor Maps is built for utility-scale solar PV string/inverter anomaly analytics, not commercial flat-roof TPO/EPDM/BUR moisture surveys governed by ASTM C1153 and IBC 25% replacement thresholds.",
+      "keepWhen": "Keep Raptor Maps for solar farm PV module thermography, inverter string loss tracking, and utility asset management.",
+      "switchWhen": "Use DeckTherm ASTM for commercial flat-roof moisture surveys requiring 2-point CAD .DXF layers, Tramex/core-cut Stage-2 reconciliation, and editable Word Appendix B tables.",
+      "rows": [
+        ["Target Domain", "Commercial flat roofs (TPO, EPDM, PVC, BUR, Mod-Bit)", "Utility & commercial solar PV arrays"],
+        ["Compliance Standard", "ASTM C1153 + IBC 25% moisture threshold math", "IEC TS 62446-3 solar thermography"],
+        ["CAD Deliverable", "2-point aligned .DXF on (0,0) building coordinates", "GIS / GeoJSON solar asset maps"],
+        ["Ground-Truth Workflow", "Tramex impedance + core-cut false-positive split", "PV string / module fault tagging"],
+        ["Commercial Pricing", "$99/roof pay-as-you-go (1st past roof free)", "Enterprise per-MW / annual contract"]
+      ],
+      "faqs": [
+        ["Why not use a solar thermal platform for flat roofs?", "Flat-roof moisture surveys require ASTM C1153 Stage-1/Stage-2 physical core-cut verification, IBC 25% area thresholds, and building-coordinate CAD .DXF layers that solar PV tools do not produce."],
+        ["What roof types does DeckTherm ASTM support?", "Commercial low-slope roofs including TPO, EPDM, PVC, modified bitumen, and built-up roofs (non-ITAR commercial buildings)."]
+      ]
+    },
+    {
+      "slug": "pix4dmatic",
+      "name": "PIX4Dmatic / PIX4Dfields",
+      "category": "Photogrammetry Stitching Engine",
+      "headline": "DeckTherm ASTM vs. PIX4Dmatic for Roof Thermal Orthomosaics",
+      "metaTitle": "DeckTherm ASTM vs. PIX4Dmatic | From Thermal GeoTIFF to Aligned .DXF & .DOCX",
+      "metaDescription": "Compare DeckTherm ASTM vs. PIX4Dmatic. Stitch your 16-bit thermal GeoTIFF in PIX4Dmatic, then turn it into a 2-point aligned CAD .DXF and ASTM C1153 Word report in 24 hours.",
+      "summary": "PIX4Dmatic stitches raw drone thermal frames into a radiometric GeoTIFF, but leaves the roof consultant with 4–6 hours of manual AutoCAD tracing, Tramex pin mapping, NOAA weather lookups, and Word Appendix B assembly.",
+      "keepWhen": "Keep PIX4Dmatic (or WebODM / DJI Terra) for radiometric photogrammetry stitching and GeoTIFF generation.",
+      "switchWhen": "Send your PIX4Dmatic thermal GeoTIFF to DeckTherm ASTM to automate the downstream CAD .DXF alignment, ASTM C1153 verification tables, and NOAA station log in 24 hours.",
+      "rows": [
+        ["Role in Workflow", "Downstream CAD .DXF + ASTM C1153 .DOCX production", "Upstream image stitching into GeoTIFF"],
+        ["2-Point Base-Plan CAD Align", "Automatic similarity transform to client (0,0) plan", "GIS CRS export only (manual CAD alignment)"],
+        ["Editable Word Appendix B", "Included with zone sq ft, Delta-T, and core logs", "Not included"],
+        ["NOAA / ASOS Weather Verification", "Automated US + Canada ASOS station reference", "Not included"],
+        ["Time Saved per Roof", "Saves 4–6 hours of drafting & formatting per job", "Requires manual post-stitching CAD/Word work"]
+      ],
+      "faqs": [
+        ["Does DeckTherm accept PIX4Dmatic 16-bit radiometric GeoTIFFs?", "Yes. Upload your pre-stitched PIX4Dmatic GeoTIFF along with two CAD reference corners and we return the aligned .DXF and editable .DOCX within 24 hours."],
+        ["What if my roof ortho is in Canada?", "DeckTherm's weather engine automatically resolves both US NOAA/NWS stations and Canadian provincial IEM ASOS stations."]
+      ]
+    },
+    {
+      "slug": "eagleview",
+      "name": "EagleView Commercial",
+      "category": "Daytime Aerial RGB Roof Measurements",
+      "headline": "DeckTherm ASTM vs. EagleView for Commercial Flat-Roof Moisture Surveys",
+      "metaTitle": "DeckTherm ASTM vs. EagleView | Night Thermal Moisture .DXF vs. RGB Measurements",
+      "metaDescription": "Compare DeckTherm ASTM vs. EagleView. EagleView measures roof geometry from daytime RGB imagery; DeckTherm maps subsurface moisture anomalies from night thermal IR into aligned CAD .DXF.",
+      "summary": "EagleView delivers daytime RGB roof dimensions and slope geometry for estimating, whereas DeckTherm ASTM maps subsurface insulation moisture from nighttime radiometric thermal surveys into 2-point aligned CAD .DXF and ASTM C1153 reports.",
+      "keepWhen": "Keep EagleView when you only need daytime roof perimeter/area takeoffs for bid estimating without moisture investigation.",
+      "switchWhen": "Use DeckTherm ASTM when you need ASTM C1153 subsurface moisture mapping, physical Tramex/core-cut verification, and IBC 25% recover-vs-replace documentation.",
+      "rows": [
+        ["Subsurface Moisture Detection", "Nighttime thermal IR + Tramex/core-cut verification", "Daytime RGB geometry only (zero IR moisture)"],
+        ["ASTM C1153 Compliance", "Full Stage-1 field plan & Stage-2 verified report", "Not applicable"],
+        ["IBC 25% Wet-Area Calculation", "Exact verified-wet sq ft % vs. configurable threshold", "Total roof area only"],
+        ["CAD .DXF Moisture Layers", "5 canonical ASTM layers registered to base plan", "Perimeter/slope geometry only"],
+        ["Confidentiality Safeguards", "Zero-AI-Training, 7-day auto-purge, 1-click NDA", "Standard commercial imagery archive"]
+      ],
+      "faqs": [
+        ["Can I use an EagleView roof drawing as the base plan for DeckTherm?", "Yes — provide any two known corner coordinates from your EagleView or client CAD base plan and DeckTherm registers your thermal anomalies directly onto it."],
+        ["Why can't daytime RGB imagery detect wet roof insulation?", "ASTM C1153 requires post-sunset infrared thermography to detect thermal capacitance differences between wet and dry insulation, confirmed by physical core cuts or impedance readings."]
+      ]
+    },
+    {
+      "slug": "autocad-manual-tracing",
+      "name": "Manual AutoCAD Tracing + Word",
+      "category": "Status Quo Manual Workflow",
+      "headline": "DeckTherm ASTM vs. Manual AutoCAD Tracing & Word Formatting",
+      "metaTitle": "DeckTherm ASTM vs. Manual AutoCAD Tracing | Cut 4-6 Hr Roof IR Drafting",
+      "metaDescription": "Stop spending 4–6 hours manually rubber-sheeting thermal orthos in AutoCAD and re-typing Word tables. Get a 2-point aligned .DXF, editable .DOCX, and NOAA log in 24 hours for $99/roof.",
+      "summary": "Manual AutoCAD tracing and Word table formatting burns 4–6 billable hours per commercial roof and risks transcription errors between CAD polyline areas, core-cut notes, and IBC 25% threshold calculations.",
+      "keepWhen": "Keep manual AutoCAD drafting for bespoke architectural detailing or structural parapet redesigns.",
+      "switchWhen": "Use DeckTherm ASTM to eliminate repetitive thermal-to-CAD tracing, area math, NOAA lookups, and Appendix B formatting on every moisture survey for $99/roof.",
+      "rows": [
+        ["Production Time per Roof", "Under 5 min upload -> 24-hr turnaround", "4–6 hours of manual CAD + Word assembly"],
+        ["Area & IBC 25% Math Accuracy", "Programmatic polygon & pin-ratio calculation", "Prone to manual copy-paste & rounding drift"],
+        ["Stage-1 Zero-Wet-Claim Guard", "Enforced automatically across DXF, DOCX, and PDF", "Manual QA required on every draft"],
+        ["NOAA / ASOS Weather Log", "Automated Nearest Station Reference + ASTM checks", "Manual NWS lookup & screenshot formatting"],
+        ["Effective Cost per Roof", "$99/roof fixed (clean client pass-through invoice)", "$400–$900 in senior consultant opportunity cost"]
+      ],
+      "faqs": [
+        ["Will the .DXF open cleanly in AutoCAD and BricsCAD?", "Yes — DeckTherm exports standard ASCII DXF (R2010) with clean closed polylines on canonical layers registered to your (0,0) building coordinates."],
+        ["Can I test DeckTherm on a past roof before paying?", "Yes — send 1 already-closed, non-NDA, or anonymized past roof dataset and we return the full .DXF, editable .DOCX, and NOAA log within 24 hours free."]
+      ]
+    },
+    {
+      "slug": "in-house-cad-drafter",
+      "name": "In-House CAD Drafter / Freelancer",
+      "category": "Staffing & Outsourced Drafting",
+      "headline": "DeckTherm ASTM vs. Hiring an In-House CAD Drafter for Roof IR Reports",
+      "metaTitle": "DeckTherm ASTM vs. In-House CAD Drafter | $99/Roof ASTM C1153 Production",
+      "metaDescription": "Compare DeckTherm ASTM ($99/roof, 24-hr turnaround, zero fixed payroll) vs. staffing an in-house CAD drafter for seasonal commercial roof infrared moisture surveys.",
+      "summary": "Commercial roof thermography is highly seasonal and weather-dependent; carrying full-time CAD payroll or managing inconsistent freelancers creates bottlenecks during peak fall/spring survey windows.",
+      "keepWhen": "Keep an in-house CAD team if you run high-volume daily architectural drawing sets beyond moisture surveys.",
+      "switchWhen": "Use DeckTherm ASTM as an on-demand $99/roof ASTM C1153 production bench that scales instantly during peak night-survey weeks with zero fixed overhead.",
+      "rows": [
+        ["Cost Structure", "$99/roof ($79/roof with 10-roof rollover pack)", "$55k–$75k/yr salary or $65–$120/hr freelance"],
+        ["Seasonal Weather Spikes", "Consistent 24-hour turnaround on demand", "Backlogs during peak dry-weather weeks"],
+        ["ASTM C1153 Domain Rules", "Built-in Stage-1/Stage-2 & IBC 25% compliance", "Requires training & consultant review"],
+        ["Data Confidentiality", "Zero-AI-Training, 7-day auto-purge, 1-click NDA", "Varies by contractor"],
+        ["Client Pass-Through Billing", "Project-coded invoice per roof", "Harder to allocate fixed payroll per job"]
+      ],
+      "faqs": [
+        ["Do 10-roof credit packs expire at the end of the season?", "No — credits roll over for a full 12 months so winter/rainy off-seasons never waste unused capacity."],
+        ["How fast is turnaround during peak fall survey season?", "24 hours from receipt of your GeoTIFF (or Path b-lite roof PDF + photos) and two CAD corner marks."]
+      ]
+    }
+  ]
+}

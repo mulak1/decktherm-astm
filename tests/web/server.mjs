@@ -1,6 +1,31 @@
+import fs from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import os from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+
+const require = createRequire(import.meta.url);
+
+export async function loadPlaywright(appRoot) {
+  const candidates = [
+    ...(process.env.PLAYWRIGHT_MODULE_PATH ? [process.env.PLAYWRIGHT_MODULE_PATH] : []),
+    join(appRoot, 'node_modules/playwright/index.js'),
+    resolve(appRoot, '../node_modules/playwright/index.js'),
+    resolve(appRoot, '../studio/abandon-alpha/node_modules/playwright/index.js'),
+    resolve(appRoot, '../studio/sponsor-radar/node_modules/playwright/index.js'),
+  ];
+  const npxDir = join(os.homedir(), '.npm/_npx');
+  if (fs.existsSync(npxDir)) {
+    for (const sub of fs.readdirSync(npxDir)) {
+      candidates.push(join(npxDir, sub, 'node_modules/playwright/index.js'));
+    }
+  }
+  for (const cand of candidates) {
+    if (fs.existsSync(cand)) return require(cand);
+  }
+  return await import('playwright');
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -57,6 +82,8 @@ export async function startStaticServer({ rootDir, port = 0 }) {
       if (!(await fileExists(target))) {
         if (!extname(target) && (await fileExists(`${target}.html`))) {
           target = `${target}.html`;
+        } else if (!extname(target) && (await fileExists(join(target, 'index.html')))) {
+          target = join(target, 'index.html');
         } else {
           status = 404;
           const notFoundPage = join(absRoot, '404.html');
