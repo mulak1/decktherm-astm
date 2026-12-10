@@ -385,6 +385,9 @@
   .surface-card-muted { background-color: var(--surface-muted); }
   .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
   .price-figure { font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--ink-primary); }
+  .pricing-pilot-note { font-size: 0.95rem; }
+  .pricing-pilot-note a { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 600; }
+  #checkout-return-banner { margin-block-end: 16px; }
 
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 14px; }
   .field-stack { display: grid; gap: 6px; align-content: start; min-inline-size: 0; }

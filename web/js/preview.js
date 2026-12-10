@@ -1,5 +1,6 @@
 import { COMPARE_REF_STORAGE_KEY, formatIbcPct, sanitizeRef } from './astm_math.js';
 import { renderSvgMap } from './cad_map.js';
+import { TIER_LABELS, initCheckout } from './checkout.js';
 
 const NDA_STORAGE_KEY = 'decktherm_mnda_receipt_v1';
 const INTAKE_STORAGE_KEY = 'decktherm_intake_last_v1';
@@ -302,11 +303,16 @@ function initIntakeForm() {
   const okBox = byId('intake-success');
 
   const showConfirmation = (payload) => {
+    const validTier = Object.hasOwn(TIER_LABELS, payload.tier) ? payload.tier : 'free_pilot';
+    const tierLabel = TIER_LABELS[validTier];
+    byId('intake-success-title').textContent = validTier !== 'free_pilot'
+      ? `Roof Order Request Prepared (${tierLabel})`
+      : 'Free 1st-Roof Request Prepared';
     byId('intake-success-body').textContent =
-      `Saved for ${payload.firm} (${payload.email}) under ${payload.datasetStatus}. Use the email link below to attach or link your closed/anonymized roof dataset.`;
-    const subject = encodeURIComponent(`DeckTherm ASTM Free 1st Roof: ${payload.firm}`);
+      `Saved for ${payload.firm} (${payload.email}) — ${tierLabel} under ${payload.datasetStatus}. Use the email link below to attach or link your roof dataset.`;
+    const subject = encodeURIComponent(`DeckTherm ASTM (${tierLabel}): ${payload.firm}`);
     const body = encodeURIComponent(
-      `Name: ${payload.name}\nFirm: ${payload.firm}\nPath: ${payload.path}\nStatus: ${payload.datasetStatus}\nNDA Ref: ${payload.ndaRef || 'None'}\nRef: ${payload.refSource || 'direct'}\nNotes: ${payload.notes}`
+      `Tier: ${tierLabel}\nName: ${payload.name}\nFirm: ${payload.firm}\nPath: ${payload.path}\nStatus: ${payload.datasetStatus}\nNDA Ref: ${payload.ndaRef || 'None'}\nRef: ${payload.refSource || 'direct'}\nNotes: ${payload.notes}`
     );
     byId('intake-mailto-link').setAttribute('href', `mailto:mulak1@gmail.com?subject=${subject}&body=${body}`);
     okBox.classList.remove('is-hidden');
@@ -340,7 +346,9 @@ function initIntakeForm() {
         if (safeSlug) refSource = `compare-${safeSlug}`;
       } catch {}
     }
+    const tierSelect = byId('intake-tier');
     const payload = {
+      tier: tierSelect ? tierSelect.value : 'free_pilot',
       name, firm, email, path: byId('intake-path').value, datasetStatus: byId('intake-dataset-status').value,
       ndaRef: ndaInput.value.trim(), refSource: refSource || 'direct', notes: byId('intake-notes').value.trim(), savedAt: new Date().toISOString(),
     };
@@ -352,6 +360,7 @@ function initIntakeForm() {
 async function init() {
   bindEvents();
   initIntakeForm();
+  await initCheckout();
   try {
     const res = await fetch('/data/sample_roof.json');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

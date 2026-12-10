@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@600;700&display=swap">
   <link rel="preload" as="image" href="/assets/sample-roof-ortho.jpg">
   <link rel="stylesheet" href="/css/styles.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DeckTherm ASTM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://decktherm.io/","description":"2-point base-plan aligned CAD .DXF, editable ASTM C1153 .DOCX Appendix B, and NOAA ASOS weather logs for commercial flat-roof thermal surveys.","offers":{"@type":"Offer","price":"99","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DeckTherm ASTM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://decktherm.io/","description":"2-point base-plan aligned CAD .DXF, editable ASTM C1153 .DOCX Appendix B, and NOAA ASOS weather logs for commercial flat-roof thermal surveys.","offers":{"@type":"AggregateOffer","lowPrice":"99","highPrice":"790","offerCount":"3","priceCurrency":"USD"}}</script>
   <script type="module" src="/js/preview.js"></script>
 </head>
 <body>
@@ -315,32 +315,44 @@
           <h3>Pay-As-You-Go Roof</h3>
           <p class="price-figure tabular">$99 / roof</p>
           <p class="muted-copy">Commercial decks up to 100,000 sq ft. Includes Stage-1 field plan, Stage-2 ground-truth lock, aligned .DXF, editable .DOCX Appendix B, and branded PDF.</p>
-          <a class="btn btn-secondary" href="#intake">Start With 1 Free Test Roof</a>
+          <a class="btn btn-secondary" id="cta-tier-payg_roof" data-checkout-tier="payg_roof" href="#intake">Order 1 Roof — $99</a>
         </article>
         <article class="surface-card-muted">
           <h3>Large Commercial Deck</h3>
           <p class="price-figure tabular">$149 / roof</p>
           <p class="muted-copy">Decks over 100,000 sq ft or multi-section campuses with multiple base-plan CAD sheets and expanded core-cut resolution tables.</p>
-          <a class="btn btn-secondary" href="#intake">Test With Free 1st Roof</a>
+          <a class="btn btn-secondary" id="cta-tier-large_deck" data-checkout-tier="large_deck" href="#intake">Order Large Deck — $149</a>
         </article>
         <article class="surface-card-muted">
           <h3>10-Roof Rollover Credit Pack</h3>
           <p class="price-figure tabular">$790 / yr</p>
           <p class="muted-copy">$79 per roof equivalent. Credits roll over for 12 full months so seasonal winter survey lulls never waste unused capacity.</p>
-          <a class="btn btn-primary" href="#intake">Claim Free 24-Hr Pilot Roof</a>
+          <a class="btn btn-primary" id="cta-tier-pack_10" data-checkout-tier="pack_10" href="#intake">Buy 10-Roof Pack — $790</a>
         </article>
       </div>
+      <p class="muted-copy pricing-pilot-note">Want to verify 2-point .DXF alignment before paying? <a href="#intake" data-checkout-tier="free_pilot">Send 1 free past roof dataset →</a></p>
     </section>
 
     <section id="intake" class="section-band page-section">
       <div class="wrap">
         <div class="section-head">
-          <h2>Send 1 Free Past Roof Dataset (24-Hour Turnaround)</h2>
-          <p class="muted-copy">Invite us to run one already-closed, non-NDA, or anonymized/redacted past roof dataset (client name and street address stripped) or test flight. We return your 2-point aligned .DXF, editable .DOCX Appendix B, and NOAA station log within 24 hours free.</p>
+          <h2>Send Your Roof Dataset (Free 1st Roof or Paid Order)</h2>
+          <p class="muted-copy">Start with one free closed/anonymized past roof dataset, or submit your GeoTIFF / roof PDF link right after checkout. We return your 2-point aligned .DXF, editable .DOCX Appendix B, and NOAA station log within 24 hours.</p>
         </div>
+
+        <div id="checkout-return-banner" class="alert-box pill-ok is-hidden" role="status" aria-live="polite"></div>
 
         <form id="intake-form" class="surface-card" novalidate>
           <div class="form-grid">
+            <div class="field-stack">
+              <label for="intake-tier">Order Tier</label>
+              <select id="intake-tier" name="tier">
+                <option value="free_pilot">Free 1st Past Roof Pilot ($0)</option>
+                <option value="payg_roof">Pay-As-You-Go Roof ($99)</option>
+                <option value="large_deck">Large Commercial Deck ($149)</option>
+                <option value="pack_10">10-Roof Rollover Pack ($790)</option>
+              </select>
+            </div>
             <div class="field-stack">
               <label for="intake-name">Your Name</label>
               <input type="text" id="intake-name" name="name" required placeholder="e.g., Jordan Vance, ITC Level II">

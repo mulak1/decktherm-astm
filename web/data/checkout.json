@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "currency": "USD",
+  "success_url_template": "https://decktherm.io/?checkout=success&tier={tier}#intake",
+  "tiers": {
+    "payg_roof": {
+      "name": "Pay-As-You-Go Roof",
+      "amount_usd": 99,
+      "billing": "one_time",
+      "cta_label": "Order 1 Roof — $99",
+      "payment_link_url": "https://buy.stripe.com/bJe5kD7rteuC6SfexQ2go03"
+    },
+    "large_deck": {
+      "name": "Large Commercial Deck",
+      "amount_usd": 149,
+      "billing": "one_time",
+      "cta_label": "Order Large Deck — $149",
+      "payment_link_url": "https://buy.stripe.com/3cIbJ1dPRbiqgsP1L42go04"
+    },
+    "pack_10": {
+      "name": "10-Roof Rollover Credit Pack",
+      "amount_usd": 790,
+      "billing": "one_time",
+      "cta_label": "Buy 10-Roof Pack — $790",
+      "payment_link_url": "https://buy.stripe.com/fZu7sL6np2LUfoL61k2go05"
+    }
+  }
+}

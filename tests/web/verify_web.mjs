@@ -5,6 +5,7 @@ import os from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlaywright, startStaticServer } from './server.mjs';
+import { runCheckoutGate } from './gates_checkout.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(__dirname, '../..');
@@ -386,7 +387,7 @@ async function run() {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto(`${srv.baseUrl}/`, { waitUntil: 'networkidle' });
       await page.waitForSelector('#intake-path');
-      for (const selId of ['intake-path', 'intake-dataset-status']) {
+      for (const selId of ['intake-tier', 'intake-path', 'intake-dataset-status']) {
         await checkSelectOptionFit(page, selId, vp.name);
       }
       await page.click('#btn-stage2');
@@ -456,6 +457,9 @@ async function run() {
     await page.screenshot({ path: join(SCREENSHOT_DIR, 'mobile-nda-receipt-200.png') });
     await page.evaluate(() => localStorage.clear());
 
+    // Gate 11: Stripe Checkout config, fallback tier + button sync, URL allowlist, canceled/success banners & paid submit
+    await runCheckoutGate(page, srv.baseUrl);
+
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join('; ')}`);
     assert.deepEqual(failedRequests, [], `Failed network requests: ${failedRequests.join('; ')}`);
@@ -464,7 +468,7 @@ async function run() {
     const notFoundResp = await page.goto(`${srv.baseUrl}/nonexistent-404-check`);
     assert.equal(notFoundResp.status(), 404);
     assert.deepEqual(pageErrors, [], `Page errors on 404: ${pageErrors.join('; ')}`);
-    console.log('ALL 10 PLAYWRIGHT GATES PASSED ACROSS MOBILE (375x667), TABLET (768x1024), AND DESKTOP (1440x900).');
+    console.log('ALL 11 PLAYWRIGHT GATES PASSED ACROSS MOBILE (375x667), TABLET (768x1024), AND DESKTOP (1440x900).');
   } finally {
     await browser.close();
     await srv.close();
