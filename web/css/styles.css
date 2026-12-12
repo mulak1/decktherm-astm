@@ -143,6 +143,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    text-align: center;
+    max-inline-size: 100%;
     gap: 8px;
     min-block-size: 44px;
     padding: 10px 18px;

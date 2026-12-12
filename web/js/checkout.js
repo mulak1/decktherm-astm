@@ -2,6 +2,9 @@ import { COMPARE_REF_STORAGE_KEY, sanitizeRef } from './astm_math.js';
 
 const LIVE_STRIPE_LINK_RE = /^https:\/\/buy\.stripe\.com\/(?!test_)[A-Za-z0-9_-]{8,64}$/;
 const NDA_STORAGE_KEY = 'decktherm_mnda_receipt_v1';
+export const UTM_REF_STORAGE_KEY = 'decktherm_utm_ref_v1';
+const UNSAFE_UTM_RE = /[<>'"`()\\;\x00-\x1f\x7f]/;
+const FORBIDDEN_UTM_VALUES = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const TIER_LABELS = Object.freeze({
   free_pilot: 'Free 1st Past Roof Pilot ($0)',
@@ -32,14 +35,71 @@ function readStorageJson(win, key) {
   }
 }
 
-function resolveClientRef(win) {
+function sanitizeUtmToken(raw, maxLen = 28) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || UNSAFE_UTM_RE.test(trimmed) || FORBIDDEN_UTM_VALUES.has(trimmed)) return '';
+  const cleaned = trimmed.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, maxLen);
+  return FORBIDDEN_UTM_VALUES.has(cleaned) ? '' : cleaned;
+}
+
+export function buildAttributionRef(search) {
+  const params = new URLSearchParams(search || '');
+  const ref = sanitizeRef(params.get('ref'));
+  const src = sanitizeUtmToken(params.get('utm_source'), 24);
+  const camp = sanitizeUtmToken(params.get('utm_campaign'), 28);
+  if (!src && !camp) return ref;
+  const parts = [];
+  if (ref) parts.push(ref.slice(0, 20));
+  if (src) parts.push(`src_${src}`);
+  if (camp) parts.push(`cmp_${camp}`);
+  return sanitizeRef(parts.join('-').slice(0, 64));
+}
+
+function composeRefs(...segments) {
+  const clean = segments.filter(Boolean);
+  if (clean.length === 0) return '';
+  if (clean.length === 1) return sanitizeRef(clean[0].slice(0, 64));
+  const joined = clean.join('-').slice(0, 64).replace(/[-_]+$/, '');
+  return sanitizeRef(joined);
+}
+
+export function resolveClientRef(win) {
+  let storedUtm = sanitizeRef(readStorageJson(win, UTM_REF_STORAGE_KEY)?.ref);
+  let qsRef = '';
+  let qsUtm = '';
   try {
-    const qsRef = sanitizeRef(new URLSearchParams(win.location.search).get('ref'));
-    if (qsRef) return qsRef;
+    const params = new URLSearchParams(win.location.search || '');
+    qsRef = sanitizeRef(params.get('ref'));
+    const src = sanitizeUtmToken(params.get('utm_source'), 20);
+    const camp = sanitizeUtmToken(params.get('utm_campaign'), 22);
+    if (src || camp) {
+      const utmParts = [];
+      if (src) utmParts.push(`src_${src}`);
+      if (camp) utmParts.push(`cmp_${camp}`);
+      qsUtm = sanitizeRef(utmParts.join('-').slice(0, 44));
+    }
   } catch {}
+
+  if (!storedUtm && qsUtm) {
+    storedUtm = qsUtm;
+    try { win.localStorage.setItem(UTM_REF_STORAGE_KEY, JSON.stringify({ ref: storedUtm })); } catch {}
+  }
+
+  const activeUtm = storedUtm || qsUtm;
   const savedNda = readStorageJson(win, NDA_STORAGE_KEY);
   const ndaRef = sanitizeRef(savedNda?.referenceId);
+
+  if (ndaRef && activeUtm) {
+    return composeRefs(ndaRef.slice(0, 19), activeUtm) || ndaRef;
+  }
+  if (qsRef && activeUtm) {
+    return composeRefs(qsRef.slice(0, 19), activeUtm) || activeUtm;
+  }
+  if (qsRef) return qsRef;
   if (ndaRef) return ndaRef;
+  if (activeUtm) return activeUtm;
+
   const storedRef = readStorageJson(win, COMPARE_REF_STORAGE_KEY);
   const slugRef = sanitizeRef(storedRef?.slug);
   return slugRef ? `compare-${slugRef}` : '';

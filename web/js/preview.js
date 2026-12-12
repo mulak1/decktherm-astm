@@ -1,6 +1,6 @@
 import { COMPARE_REF_STORAGE_KEY, formatIbcPct, sanitizeRef } from './astm_math.js';
 import { renderSvgMap } from './cad_map.js';
-import { TIER_LABELS, initCheckout } from './checkout.js';
+import { TIER_LABELS, initCheckout, resolveClientRef } from './checkout.js';
 
 const NDA_STORAGE_KEY = 'decktherm_mnda_receipt_v1';
 const INTAKE_STORAGE_KEY = 'decktherm_intake_last_v1';
@@ -338,14 +338,7 @@ function initIntakeForm() {
       errBox.classList.remove('is-hidden');
       return;
     }
-    let refSource = sanitizeRef(new URLSearchParams(window.location.search).get('ref'));
-    if (!refSource) {
-      try {
-        const storedRef = JSON.parse(localStorage.getItem(COMPARE_REF_STORAGE_KEY) || 'null');
-        const safeSlug = sanitizeRef(storedRef?.slug);
-        if (safeSlug) refSource = `compare-${safeSlug}`;
-      } catch {}
-    }
+    const refSource = resolveClientRef(window);
     const tierSelect = byId('intake-tier');
     const payload = {
       tier: tierSelect ? tierSelect.value : 'free_pilot',

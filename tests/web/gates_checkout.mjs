@@ -82,4 +82,23 @@ export async function runCheckoutGate(page, baseUrl) {
   assert.ok((await page.locator('#checkout-return-banner').getAttribute('class') || '').includes('pill-warn'));
   await page.evaluate(() => localStorage.clear());
   await page.unroute('**/data/checkout.json');
+
+  // 6. ?utm_source & ?utm_campaign propagate into Stripe Payment Link client_reference_id + above-the-fold Sample .ZIP CTA downloads cleanly
+  await page.goto(`${baseUrl}/?utm_source=instantly&utm_campaign=decktherm_ir_q4`, { waitUntil: 'networkidle' });
+  const utmHref = (await page.locator('#cta-tier-payg_roof').getAttribute('href')) || '';
+  assert.ok(
+    utmHref.includes('client_reference_id=src_instantly-cmp_decktherm_ir_q4'),
+    `Expected UTM client_reference_id on Stripe CTA, got: ${utmHref}`,
+  );
+  const sampleBtn = page.locator('#hero-sample-zip-cta');
+  assert.equal(await sampleBtn.isVisible(), true, 'Above-the-fold sample .ZIP CTA must be visible');
+  const box = await sampleBtn.boundingBox();
+  assert.ok(box && box.height >= 44 && box.y + box.height <= 900, `Sample CTA box invalid/not above fold: ${JSON.stringify(box)}`);
+  const [sampleDl] = await Promise.all([page.waitForEvent('download'), sampleBtn.click()]);
+  assert.equal(sampleDl.suggestedFilename(), 'decktherm-astm-c1153-sample-pack.zip');
+  const zipResp = await page.request.get(`${baseUrl}/samples/decktherm-astm-c1153-sample-pack.zip`);
+  assert.equal(zipResp.status(), 200);
+  assert.ok((zipResp.headers()['content-type'] || '').includes('application/zip'));
+  assert.ok((await zipResp.body()).byteLength > 10000);
+  await page.evaluate(() => localStorage.clear());
 }

@@ -39,6 +39,8 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
+  '.zip': 'application/zip',
+  '.dxf': 'application/dxf',
 };
 
 const SECURITY_HEADERS = {
