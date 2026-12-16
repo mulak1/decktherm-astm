@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Instrument+Sans:wght@600;700&display=swap">
   <link rel="preload" as="image" href="/assets/sample-roof-ortho.jpg">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/hotwash_styles.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DeckTherm ASTM","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://decktherm.io/","description":"2-point base-plan aligned CAD .DXF, editable ASTM C1153 .DOCX Appendix B, and NOAA ASOS weather logs for commercial flat-roof thermal surveys.","offers":{"@type":"AggregateOffer","lowPrice":"99","highPrice":"790","offerCount":"3","priceCurrency":"USD"}}</script>
   <script type="module" src="/js/preview.js"></script>
 </head>
@@ -430,6 +431,73 @@
         <li><a href="#intake">Free 1st Roof</a></li>
       </ul>
     </div>
+    <div class="wrap hw-footer-wrap" data-hw-surface="dark">
+      <details class="hw-disclosure" id="hw-footer-disclosure">
+        <summary class="hw-summary">
+          <span class="hw-summary-icon" aria-hidden="true"></span>
+          <span>Something broken or missing on this page?</span>
+        </summary>
+        <div class="hw-panel">
+          <p class="hw-lead">Tell us what broke, confused you, or stopped you. We review these weekly to fix CAD preview, ASTM C1153 report, and intake snags.</p>
+          <form id="hw-footer-form" novalidate>
+            <input type="hidden" name="category" value="">
+            <div class="hw-hp" inert>
+              <label for="hw-footer-hp">Leave blank</label>
+              <input type="text" id="hw-footer-hp" name="hp_website" tabindex="-1" autocomplete="one-time-code">
+            </div>
+            <div class="hw-chips" role="group" aria-label="Issue category">
+              <button type="button" class="hw-chip" data-hw-category="cad_dxf_or_floorplan" aria-pressed="false">CAD / floorplan issue</button>
+              <button type="button" class="hw-chip" data-hw-category="astm_docx_or_weather" aria-pressed="false">ASTM report / weather log</button>
+              <button type="button" class="hw-chip" data-hw-category="intake_or_nda" aria-pressed="false">Roof intake or NDA snag</button>
+              <button type="button" class="hw-chip" data-hw-category="pricing_or_checkout" aria-pressed="false">Pricing or checkout</button>
+            </div>
+            <div class="hw-field">
+              <label class="hw-label" for="hw-footer-intent">What were you trying to do? (optional)</label>
+              <input class="hw-input" id="hw-footer-intent" name="intentText" type="text" maxlength="300" placeholder="Example: Inspect a 2-point aligned .DXF or submit a flat-roof survey">
+            </div>
+            <div class="hw-field">
+              <label class="hw-label" for="hw-footer-issue">What broke, confused you, or stopped you?</label>
+              <textarea class="hw-input hw-textarea" id="hw-footer-issue" name="issueText" rows="2" maxlength="1000" placeholder="One line is enough. Do not paste client building addresses or NDA data."></textarea>
+            </div>
+            <div class="hw-actions">
+              <button type="submit" class="hw-submit">Send report</button>
+              <span class="hw-privacy-note">Scrubbed for PII/filenames. Zero thermal images sent.</span>
+            </div>
+            <p class="hw-status" id="hw-footer-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </details>
+    </div>
   </footer>
+  <div id="hw-live-region" class="hw-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <aside id="hw-toast" class="hw-toast" popover="manual" role="region" aria-labelledby="hw-toast-prompt" hidden>
+    <div class="hw-toast-head">
+      <p class="hw-toast-title" id="hw-toast-prompt">Hit a snag? Tell us what broke in one line.</p>
+      <button type="button" class="hw-toast-close" id="hw-toast-close" aria-label="Dismiss feedback prompt">&times;</button>
+    </div>
+    <form id="hw-toast-form" novalidate>
+      <input type="hidden" name="category" value="">
+      <div class="hw-hp" inert>
+        <label for="hw-toast-hp">Leave blank</label>
+        <input type="text" id="hw-toast-hp" name="hp_website" tabindex="-1" autocomplete="one-time-code">
+      </div>
+      <div class="hw-chips" role="group" aria-label="Quick snag category">
+        <button type="button" class="hw-chip" data-hw-category="cad_dxf_or_floorplan" aria-pressed="false">CAD / floorplan issue</button>
+        <button type="button" class="hw-chip" data-hw-category="astm_docx_or_weather" aria-pressed="false">ASTM report / weather log</button>
+        <button type="button" class="hw-chip" data-hw-category="intake_or_nda" aria-pressed="false">Roof intake or NDA snag</button>
+        <button type="button" class="hw-chip" data-hw-category="pricing_or_checkout" aria-pressed="false">Pricing or checkout</button>
+      </div>
+      <div class="hw-field">
+        <label class="hw-label" for="hw-toast-issue">What broke or stopped you? (optional if category picked)</label>
+        <input class="hw-input" id="hw-toast-issue" name="issueText" type="text" maxlength="1000" placeholder="One line (no building or client NDA data)">
+      </div>
+      <div class="hw-actions">
+        <button type="submit" class="hw-submit">Send</button>
+        <span class="hw-privacy-note">No images or PII stored.</span>
+      </div>
+      <p class="hw-status" id="hw-toast-status"></p>
+    </form>
+  </aside>
+  <script type="module" src="/js/hotwash_init.js"></script>
 </body>
 </html>

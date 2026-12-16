@@ -13,6 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, '..');
 const WORKSPACE_ENV = path.resolve(APP_ROOT, '../.env.autonomous');
 const WEB_DIR = path.join(APP_ROOT, 'web');
+const API_DIR = path.join(APP_ROOT, 'api');
 const VERCEL_JSON_PATH = path.join(APP_ROOT, 'vercel.json');
 
 function parseArgs(argv) {
@@ -100,6 +101,9 @@ function collectFiles(rootMode = 'nested') {
       size: vj.byteLength,
     });
     walk(WEB_DIR, '');
+  }
+  if (fs.existsSync(API_DIR)) {
+    walk(API_DIR, 'api');
   }
   return entries;
 }
